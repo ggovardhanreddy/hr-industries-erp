@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: hr-industries-erp
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: apps/web
+    buildCommand: cd ../.. && npm install -g pnpm@9 && pnpm install && pnpm --filter web build
+    startCommand: node apps/web/node_modules/.bin/next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 20.0.0
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://dqknufyhntmxamdcdoze.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRxa251ZnlobnRteGFtZGNkb3plIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMjQ1MTgsImV4cCI6MjExMzYwMDUxOH0.zKOKp_slRpKqp76tIVHF2fTw5J1pOZVSvYu7m8qxv6Q
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://hr-industries-erp.onrender.com
