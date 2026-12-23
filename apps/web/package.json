@@ -5,12 +5,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:cf": "npx @cloudflare/next-on-pages@1",
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:cf": "npm run build:cf && wrangler pages deploy .vercel/output/static"
   },
   "dependencies": {
+    "@cloudflare/next-on-pages": "^1.13.16",
     "@hookform/resolvers": "^3.9.1",
     "@hr-industries/types": "workspace:*",
     "@radix-ui/react-avatar": "^1.1.2",
