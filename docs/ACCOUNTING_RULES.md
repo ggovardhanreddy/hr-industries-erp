@@ -1,0 +1,179 @@
+# HR Industries – Accounting Rules
+
+## 1. Double-Entry Principle
+
+Every financial transaction MUST produce a journal entry where:
+
+```
+Total Debit = Total Credit
+```
+
+No exception. This is enforced at the database level with a CHECK constraint on `journal_entries`.
+
+---
+
+## 2. Account Structure
+
+### Account Types and Normal Balances
+
+| Type       | Increases With | Decreases With | Examples                        |
+|------------|----------------|----------------|---------------------------------|
+| Asset      | Debit          | Credit         | Bank, Cash, Receivables, Stock  |
+| Liability  | Credit         | Debit          | Payables, Loans                 |
+| Equity     | Credit         | Debit          | Capital, Retained Earnings      |
+| Revenue    | Credit         | Debit          | Milk Sales, Egg Sales, Paper Sales |
+| Expense    | Debit          | Credit         | Feed, Medicine, Electricity     |
+
+---
+
+## 3. Standard Journal Entry Templates
+
+### 3.1 Recording a Purchase Bill (Supplier Invoice)
+
+```
+DR  Expense Account (or Inventory)      XXX
+  CR  Accounts Payable (Supplier)              XXX
+```
+
+> This records the liability but does NOT record payment yet.
+
+### 3.2 Paying a Supplier Bill
+
+```
+DR  Accounts Payable (Supplier)         XXX
+  CR  Bank / Cash Account                      XXX
+```
+
+### 3.3 Recording a Sales Invoice (Customer Invoice)
+
+```
+DR  Accounts Receivable (Customer)      XXX
+  CR  Revenue Account                          XXX
+```
+
+### 3.4 Receiving Customer Payment
+
+```
+DR  Bank / Cash Account                 XXX
+  CR  Accounts Receivable (Customer)           XXX
+```
+
+### 3.5 Bank Transfer Between Accounts
+
+```
+DR  Destination Bank Account            XXX
+  CR  Source Bank Account                      XXX
+```
+
+> Internal transfers are NEVER recorded as income.
+
+### 3.6 Partner Capital Contribution
+
+```
+DR  Bank / Cash Account                 XXX
+  CR  Partner Capital Account (Equity)         XXX
+```
+
+> Partner capital is NEVER recorded as revenue.
+
+### 3.7 Partner Withdrawal / Drawing
+
+```
+DR  Partner Drawing Account (Equity)    XXX
+  CR  Bank / Cash Account                      XXX
+```
+
+> Partner withdrawals are NEVER recorded as operating expenses.
+
+### 3.8 Recording Salary Expense
+
+```
+DR  Salary Expense                      XXX
+  CR  Accounts Payable / Cash / Bank           XXX
+```
+
+---
+
+## 4. Payment Rules
+
+### 4.1 Outgoing Payments
+- Every outgoing payment requires the joint approval workflow (see APPROVAL_WORKFLOW.md).
+- Payment is NOT processed until approval is complete.
+- After approval, the actual payment is recorded with its bank/cash account.
+- The journal entry is created only when the payment is marked as paid.
+
+### 4.2 Partial Payments
+- A payment may cover part of a bill.
+- The `payment_allocations` table records which bills each payment covers.
+- Bill outstanding = `total_amount - paid_amount`.
+- If outstanding = 0, bill status = `paid`.
+- If outstanding > 0 and partial payment exists, status = `partial`.
+
+### 4.3 Idempotency
+- Every payment submission carries an `idempotency_key`.
+- Duplicate submissions with the same key are rejected.
+
+---
+
+## 5. What NOT to Count
+
+| ❌ NEVER DO THIS                              | ✅ CORRECT TREATMENT                      |
+|-----------------------------------------------|-------------------------------------------|
+| Record bank transfer as income                | Record as asset-to-asset transfer         |
+| Record partner capital as revenue             | Record to equity (Partner Capital account)|
+| Record partner withdrawal as expense          | Record to equity (Partner Drawing account)|
+| Record unpaid bill as paid expense            | Record bill; payment only when settled    |
+| Record the same purchase twice                | Use idempotency keys and bill numbers     |
+| Delete a posted journal entry                 | Create a reversing journal entry          |
+
+---
+
+## 6. Industry Segregation in Accounts
+
+Each account can be tagged with an industry. This allows:
+
+- Dairy P&L: Show only dairy revenues and expenses.
+- Poultry P&L: Show only poultry revenues and expenses.
+- Paper P&L: Show only paper revenues and expenses.
+- Company P&L: Consolidated view.
+
+Shared accounts (e.g., company-level bank) use `industry = 'shared'`.
+
+---
+
+## 7. Financial Year
+
+- The financial year starts in April (configurable per company).
+- Year-end closing:
+  1. Post closing entries to transfer revenue/expense balances to Retained Earnings.
+  2. Open next financial year with opening balances.
+  3. Mark previous year as closed (locked from new entries).
+
+---
+
+## 8. Accrual vs Cash Reporting
+
+The system uses accrual accounting by default:
+- Revenue is recognized when the invoice is raised.
+- Expenses are recognized when the bill is received.
+
+Cash-basis reports can be generated by filtering on actual payment dates.
+
+---
+
+## 9. Posting Rules
+
+1. Only `posted` journal entries affect ledger balances.
+2. `draft` entries are visible but do not affect balances.
+3. Once posted, an entry CANNOT be modified.
+4. To correct a posted entry, create a reversing entry + new corrected entry.
+5. Reversing entries are marked `reversed_by = original_entry_id`.
+
+---
+
+## 10. Report Reconciliation
+
+- General Ledger balance must equal the sum of all posted debit lines minus credit lines for each account.
+- Bank statement balance must equal the bank account's ledger balance after reconciliation.
+- Trial Balance (Debit column total = Credit column total) must always hold.
+- P&L Net Profit must equal the change in Retained Earnings for the period.

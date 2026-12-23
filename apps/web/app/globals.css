@@ -1,0 +1,118 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* HR Industries – Light Theme */
+    --background: 0 0% 100%;
+    --foreground: 224 71.4% 4.1%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 71.4% 4.1%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 71.4% 4.1%;
+    --primary: 221 83% 25%;       /* Deep Navy */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 142 72% 20%;     /* Forest Green */
+    --secondary-foreground: 0 0% 98%;
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 8.9% 46.1%;
+    --accent: 220 14.3% 95.9%;
+    --accent-foreground: 224 71.4% 4.1%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 221 83% 25%;
+    --radius: 0.5rem;
+
+    /* Charts */
+    --chart-1: 221 83% 25%;
+    --chart-2: 142 72% 20%;
+    --chart-3: 36 100% 50%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 262 83% 58%;
+
+    /* Sidebar */
+    --sidebar-background: 221 83% 15%;
+    --sidebar-foreground: 0 0% 95%;
+    --sidebar-primary: 142 72% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 221 83% 22%;
+    --sidebar-accent-foreground: 0 0% 95%;
+    --sidebar-border: 221 60% 25%;
+    --sidebar-ring: 142 72% 50%;
+
+    /* Industry Colors */
+    --dairy-color: 36 100% 50%;
+    --poultry-color: 262 83% 58%;
+    --paper-color: 142 72% 35%;
+  }
+
+  .dark {
+    --background: 224 71.4% 4.1%;
+    --foreground: 210 20% 98%;
+    --card: 224 71.4% 6%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71.4% 6%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 221 83% 60%;
+    --primary-foreground: 220 70% 10%;
+    --secondary: 142 72% 45%;
+    --secondary-foreground: 220 70% 10%;
+    --muted: 215 27.9% 16.9%;
+    --muted-foreground: 217.9 10.6% 64.9%;
+    --accent: 215 27.9% 16.9%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 62.8% 50%;
+    --destructive-foreground: 0 85.7% 97.3%;
+    --border: 215 27.9% 16.9%;
+    --input: 215 27.9% 16.9%;
+    --ring: 221 83% 60%;
+
+    --sidebar-background: 224 71.4% 6%;
+    --sidebar-foreground: 210 20% 90%;
+    --sidebar-primary: 142 72% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 224 71.4% 10%;
+    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-border: 215 27.9% 16.9%;
+    --sidebar-ring: 142 72% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1 { @apply text-3xl font-bold tracking-tight; }
+  h2 { @apply text-2xl font-semibold tracking-tight; }
+  h3 { @apply text-xl font-semibold; }
+  h4 { @apply text-lg font-semibold; }
+}
+
+@layer utilities {
+  .industry-dairy    { @apply text-amber-600 dark:text-amber-400; }
+  .industry-poultry  { @apply text-purple-600 dark:text-purple-400; }
+  .industry-paper    { @apply text-emerald-600 dark:text-emerald-400; }
+  .industry-shared   { @apply text-blue-600 dark:text-blue-400; }
+
+  .bg-industry-dairy   { @apply bg-amber-50 dark:bg-amber-900/20; }
+  .bg-industry-poultry { @apply bg-purple-50 dark:bg-purple-900/20; }
+  .bg-industry-paper   { @apply bg-emerald-50 dark:bg-emerald-900/20; }
+
+  .badge-dairy    { @apply bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300; }
+  .badge-poultry  { @apply bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300; }
+  .badge-paper    { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300; }
+
+  .number-positive { @apply text-emerald-600 dark:text-emerald-400 font-semibold; }
+  .number-negative { @apply text-red-600 dark:text-red-400 font-semibold; }
+  .number-neutral  { @apply text-muted-foreground font-medium; }
+
+  .amount-cell { @apply font-mono text-right tabular-nums; }
+}
