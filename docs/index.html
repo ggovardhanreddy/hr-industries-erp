@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HR Industries – ERP Platform</title>
+  <meta name="description" content="Complete ERP platform for HR Farms, Poultry and Paper Industry. Available on iOS and Android." />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="HR Industries ERP" />
+  <meta property="og:description" content="Manage your Dairy, Poultry & Paper business from anywhere." />
+  <meta property="og:image" content="https://ggovardhanreddy.github.io/hr-industries-erp/og-image.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy: #1E2563;
+      --navy-dark: #141a4a;
+      --green: #14532D;
+      --amber: #d97706;
+      --purple: #7c3aed;
+      --emerald: #059669;
+      --white: #ffffff;
+      --gray: #f8fafc;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--gray);
+      color: #0f172a;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 50%, #2d3a8c 100%);
+      color: white;
+      padding: 60px 24px 80px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .logo-icon {
+      width: 56px;
+      height: 56px;
+      background: white;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--navy);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+
+    .logo-text { text-align: left; }
+    .logo-text h1 { font-size: 22px; font-weight: 700; line-height: 1.2; }
+    .logo-text span { font-size: 13px; opacity: 0.7; font-weight: 400; }
+
+    .hero h2 {
+      font-size: clamp(28px, 6vw, 48px);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 16px;
+      letter-spacing: -0.5px;
+    }
+
+    .hero p {
+      font-size: clamp(15px, 3vw, 18px);
+      opacity: 0.8;
+      max-width: 500px;
+      margin: 0 auto 40px;
+      line-height: 1.6;
+    }
+
+    /* ── Download Buttons ── */
+    .download-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .download-label {
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0.6;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .btn-store {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 24px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 15px;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+      border: none;
+      min-width: 180px;
+    }
+
+    .btn-store:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+    .btn-store:active { transform: translateY(0); }
+
+    .btn-ios {
+      background: white;
+      color: #0f172a;
+    }
+
+    .btn-android {
+      background: #01875f;
+      color: white;
+    }
+
+    .btn-store svg { flex-shrink: 0; }
+    .btn-store-text { text-align: left; line-height: 1.2; }
+    .btn-store-text small { font-size: 11px; font-weight: 400; opacity: 0.7; display: block; }
+
+    /* ── Industries ── */
+    .industries {
+      padding: 64px 24px;
+      text-align: center;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--navy);
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: clamp(22px, 4vw, 32px);
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 48px;
+    }
+
+    .cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 32px 28px;
+      flex: 1;
+      min-width: 220px;
+      max-width: 280px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+      border: 1px solid #e2e8f0;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .card:hover { transform: translateY(-4px); box-shadow: 0 8px 32px rgba(0,0,0,0.12); }
+
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 16px;
+    }
+
+    .card-dairy .card-icon  { background: #fef3c7; }
+    .card-poultry .card-icon { background: #ede9fe; }
+    .card-paper .card-icon  { background: #d1fae5; }
+
+    .card h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: #0f172a; }
+    .card p  { font-size: 13px; color: #64748b; line-height: 1.6; }
+
+    /* ── Features ── */
+    .features {
+      background: white;
+      padding: 64px 24px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 24px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .feature {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .feature-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .feature h4 { font-size: 14px; font-weight: 600; color: #0f172a; margin-bottom: 4px; }
+    .feature p  { font-size: 13px; color: #64748b; line-height: 1.5; }
+
+    /* ── CTA ── */
+    .cta {
+      background: linear-gradient(135deg, var(--navy) 0%, #2d3a8c 100%);
+      color: white;
+      padding: 64px 24px;
+      text-align: center;
+    }
+
+    .cta h2 { font-size: clamp(22px, 4vw, 32px); font-weight: 700; margin-bottom: 12px; }
+    .cta p  { opacity: 0.75; font-size: 15px; margin-bottom: 32px; }
+
+    .btn-web {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 32px;
+      background: white;
+      color: var(--navy);
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-web:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    /* ── App Download Modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.show { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 24px 24px 0 0;
+      padding: 32px 24px 48px;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+      animation: slideUp 0.3s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+
+    .modal-pill {
+      width: 40px;
+      height: 4px;
+      background: #e2e8f0;
+      border-radius: 2px;
+      margin: 0 auto 24px;
+    }
+
+    .modal h3 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .modal p  { color: #64748b; font-size: 14px; margin-bottom: 28px; line-height: 1.6; }
+
+    .modal .btn-group { flex-direction: column; }
+    .modal .btn-store { width: 100%; justify-content: center; }
+
+    .modal-close {
+      margin-top: 16px;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .btn-group { flex-direction: column; align-items: stretch; }
+      .btn-store { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HERO ── -->
+<section class="hero">
+  <div class="logo">
+    <div class="logo-icon">HI</div>
+    <div class="logo-text">
+      <h1>HR Industries</h1>
+      <span>ERP Platform</span>
+    </div>
+  </div>
+
+  <h2>Run your entire<br/>business from your phone</h2>
+  <p>Dairy · Poultry · Paper Industry<br/>All in one powerful app — Finance, Inventory, Reports & more.</p>
+
+  <div class="download-section">
+    <div class="download-label">Download the App</div>
+    <div class="btn-group">
+      <a href="https://apps.apple.com/app/hr-industries-erp" class="btn-store btn-ios" onclick="showModal(event)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+        </svg>
+        <div class="btn-store-text">
+          <small>Download on the</small>
+          App Store
+        </div>
+      </a>
+
+      <a href="https://play.google.com/store/apps/details?id=com.hrindustries.erp" class="btn-store btn-android" onclick="showModal(event)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/>
+        </svg>
+        <div class="btn-store-text">
+          <small>Get it on</small>
+          Google Play
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ── INDUSTRIES ── -->
+<section class="industries">
+  <div class="section-label">What We Manage</div>
+  <h2 class="section-title">Three Industries, One App</h2>
+  <div class="cards">
+    <div class="card card-dairy">
+      <div class="card-icon">🐄</div>
+      <h3>HR Farms – Dairy</h3>
+      <p>Track cows, milk production, health records, breeding cycles and daily summaries.</p>
+    </div>
+    <div class="card card-poultry">
+      <div class="card-icon">🐔</div>
+      <h3>Poultry Farm</h3>
+      <p>Manage batches, bird counts, egg collections, mortality and feed tracking.</p>
+    </div>
+    <div class="card card-paper">
+      <div class="card-icon">📄</div>
+      <h3>Paper Industry</h3>
+      <p>Monitor machines, production runs, maintenance schedules and output quality.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ── -->
+<section class="features">
+  <div style="text-align:center; max-width:900px; margin:0 auto 48px;">
+    <div class="section-label">Everything You Need</div>
+    <h2 class="section-title">Built for Business Owners</h2>
+  </div>
+  <div class="features-grid">
+    <div class="feature"><span class="feature-icon">💰</span><div><h4>Double-Entry Finance</h4><p>Full accounting with P&L, Balance Sheet and Cash Flow.</p></div></div>
+    <div class="feature"><span class="feature-icon">✅</span><div><h4>Joint Approvals</h4><p>Every payment needs approval from multiple partners.</p></div></div>
+    <div class="feature"><span class="feature-icon">📊</span><div><h4>Live Dashboard</h4><p>Real-time metrics for all three industries in one view.</p></div></div>
+    <div class="feature"><span class="feature-icon">📦</span><div><h4>Inventory</h4><p>Track stock levels, transactions and reorder alerts.</p></div></div>
+    <div class="feature"><span class="feature-icon">📋</span><div><h4>Bills & Invoices</h4><p>Manage suppliers, bills and customer invoices easily.</p></div></div>
+    <div class="feature"><span class="feature-icon">🔒</span><div><h4>Secure & Private</h4><p>Bank-grade security. Your data stays yours.</p></div></div>
+  </div>
+</section>
+
+<!-- ── CTA ── -->
+<section class="cta">
+  <h2>Also available on Web</h2>
+  <p>Access the full ERP from any browser — no installation needed.</p>
+  <a href="https://hr-industries-erp.netlify.app" class="btn-web">
+    🌐 Open Web App
+  </a>
+</section>
+
+<footer>
+  © 2027 HR Industries. All rights reserved.
+</footer>
+
+<!-- ── APP DOWNLOAD MODAL ── -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-pill"></div>
+    <div style="font-size:48px; margin-bottom:16px;">📱</div>
+    <h3>Download HR Industries App</h3>
+    <p>The app is coming soon to App Store and Google Play.<br/>You can use the <strong>Web App</strong> right now — it works on any device!</p>
+    <div class="btn-group">
+      <a href="https://hr-industries-erp.netlify.app" class="btn-store btn-ios" style="justify-content:center;">
+        🌐 &nbsp; Open Web App Now
+      </a>
+    </div>
+    <button class="modal-close" onclick="document.getElementById('modalOverlay').classList.remove('show')">
+      Maybe later
+    </button>
+  </div>
+</div>
+
+<script>
+  function showModal(e) {
+    e.preventDefault();
+    document.getElementById('modalOverlay').classList.add('show');
+  }
+
+  function closeModal(e) {
+    if (e.target === document.getElementById('modalOverlay')) {
+      document.getElementById('modalOverlay').classList.remove('show');
+    }
+  }
+
+  // Auto-show download prompt on mobile after 1.5s
+  window.addEventListener('load', () => {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    if (isMobile) {
+      setTimeout(() => {
+        document.getElementById('modalOverlay').classList.add('show');
+      }, 1500);
+    }
+  });
+</script>
+
+</body>
+</html>
