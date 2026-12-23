@@ -1,12 +1,5 @@
 
 
-import { setupDevPlatform } from '@cloudflare/next-on-pages/next-dev';
-
-// Setup Cloudflare dev platform in development
-if (process.env.NODE_ENV === 'development') {
-  await setupDevPlatform();
-}
-
 const nextConfig = {
   transpilePackages: ['@hr-industries/types'],
   images: {

@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { createClient } from '@/lib/supabase/server';
 import { DashboardMetricCard } from '@/components/dashboard/DashboardMetricCard';
 import { IndustrySummaryCard } from '@/components/dashboard/IndustrySummaryCard';

@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { createClient } from '@/lib/supabase/server';
 import { BillsList } from '@/components/finance/BillsList';
 import type { Metadata } from 'next';
