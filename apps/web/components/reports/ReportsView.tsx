@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { BarChart3, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import { formatCompactCurrency, cn } from '@/lib/utils';
+import { ExcelReportsPanel } from './ExcelReportsPanel';
+import { PrintReportButton } from './PrintableReport';
 
 const industries = ['dairy', 'poultry', 'paper'] as const;
 
@@ -60,9 +62,12 @@ export function ReportsView() {
     <div className="p-6 space-y-6">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <BarChart3 className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports & Analytics</h1>
+        <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports & Analytics</h1>
+          </div>
+          <PrintReportButton />
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Financial performance across all HR Industries units
@@ -216,6 +221,17 @@ export function ReportsView() {
         ) : (
           <div className="p-8 text-center text-sm text-gray-400">No monthly data available.</div>
         )}
+      </div>
+
+      {/* ── Excel Reports ─────────────────────────────────────────────────── */}
+      <div className="mt-6">
+        <div className="flex items-center gap-2 mb-4">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Download Excel Reports</h2>
+          <span className="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full font-medium">
+            .xlsx
+          </span>
+        </div>
+        <ExcelReportsPanel />
       </div>
     </div>
   );

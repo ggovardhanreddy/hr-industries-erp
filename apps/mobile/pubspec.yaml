@@ -49,6 +49,13 @@ dependencies:
   firebase_messaging: ^15.1.6
   flutter_local_notifications: ^18.0.1
 
+  # Reports: Excel + PDF generation
+  excel: ^4.0.6
+  pdf: ^3.10.8
+  printing: ^5.12.0
+  share_plus: ^10.0.0
+  open_file: ^3.3.2
+
   # Icons (using Material icons built into Flutter)
 
 dev_dependencies:

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Building2, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 const loginSchema = z.object({
@@ -77,12 +78,18 @@ export default function LoginPage() {
       <div className="relative w-full max-w-md">
         {/* Logo / Brand */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-sm mb-4">
-            <Building2 className="w-8 h-8 text-white" />
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white/95 backdrop-blur-sm mb-4 p-1 shadow-lg">
+            <Image
+              src="/logo.jpg"
+              alt="HR Industries"
+              width={72}
+              height={72}
+              className="object-contain rounded-xl"
+            />
           </div>
           <h1 className="text-3xl font-bold text-white mb-1">HR Industries</h1>
-          <p className="text-brand-navy-200 text-sm">
-            HR Farms · Poultry · Paper Industry
+          <p className="text-white/70 text-sm">
+            Group of Companies · HR Farms · Poultry · Paper
           </p>
         </div>
 

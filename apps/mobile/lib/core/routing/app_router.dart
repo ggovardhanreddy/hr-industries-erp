@@ -18,6 +18,7 @@ import '../../features/finance/payments/screens/payments_list_screen.dart';
 import '../../features/finance/approvals/screens/approvals_screen.dart';
 import '../../features/inventory/screens/inventory_screen.dart';
 import '../../features/tasks/screens/tasks_screen.dart';
+import '../../features/employees/screens/employees_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
 import '../../features/documents/screens/documents_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
@@ -127,6 +128,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/tasks',
             builder: (context, state) => const TasksScreen(),
+          ),
+          GoRoute(
+            path: '/employees',
+            builder: (context, state) => const EmployeesScreen(),
           ),
 
           // Info

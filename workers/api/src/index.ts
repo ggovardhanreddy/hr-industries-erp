@@ -13,6 +13,7 @@ import inventoryRoutes from './routes/inventory';
 import tasksRoutes from './routes/tasks';
 import documentsRoutes from './routes/documents';
 import partnersRoutes from './routes/partners';
+import employeesRoutes from './routes/employees';
 
 const app = new Hono<Env>();
 
@@ -82,5 +83,6 @@ app.route('/api/v1/inventory', inventoryRoutes);
 app.route('/api/v1/tasks', tasksRoutes);
 app.route('/api/v1/documents', documentsRoutes);
 app.route('/api/v1/partners', partnersRoutes);
+app.route('/api/v1/employees', employeesRoutes);
 
 export default app;

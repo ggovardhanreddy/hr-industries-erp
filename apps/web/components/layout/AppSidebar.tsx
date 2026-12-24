@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import {
@@ -13,6 +14,7 @@ import {
   Landmark,
   CreditCard,
   Users,
+  UserCog,
   CheckSquare,
   Package,
   Activity,
@@ -21,7 +23,6 @@ import {
   FolderOpen,
   Bell,
   Settings,
-  Building2,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -48,6 +49,7 @@ const navItems: NavItem[] = [
   { label: 'Bank & Cash', href: '/bank', icon: Landmark },
   { label: 'Payments', href: '/payments', icon: CreditCard },
   { label: 'Partners', href: '/partners', icon: Users },
+  { label: 'Employees', href: '/employees', icon: UserCog },
   { label: 'Approvals', href: '/approvals', icon: CheckSquare },
   { label: 'Inventory', href: '/inventory', icon: Package },
   { label: 'Activities', href: '/activities', icon: Activity },
@@ -98,18 +100,28 @@ export function AppSidebar({ partner }: AppSidebarProps) {
       <div className="flex items-center justify-between p-4 border-b border-sidebar-border">
         {!collapsed && (
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-sidebar-primary/20">
-              <Building2 className="w-4.5 h-4.5 text-sidebar-primary" />
-            </div>
+            <Image
+              src="/logo.jpg"
+              alt="HR Industries"
+              width={36}
+              height={36}
+              className="rounded-lg object-contain bg-white"
+            />
             <div>
               <p className="font-bold text-sm leading-tight">HR Industries</p>
-              <p className="text-xs text-sidebar-foreground/60 leading-tight">ERP Platform</p>
+              <p className="text-xs text-sidebar-foreground/60 leading-tight">Group of Companies</p>
             </div>
           </div>
         )}
         {collapsed && (
-          <div className="mx-auto flex items-center justify-center w-8 h-8 rounded-lg bg-sidebar-primary/20">
-            <Building2 className="w-4 h-4 text-sidebar-primary" />
+          <div className="mx-auto">
+            <Image
+              src="/logo.jpg"
+              alt="HR"
+              width={32}
+              height={32}
+              className="rounded-lg object-contain bg-white"
+            />
           </div>
         )}
         <button

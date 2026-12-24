@@ -32,38 +32,51 @@ class _AppDrawer extends StatelessWidget {
           children: [
             // Brand header
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.business, color: Colors.white, size: 22),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.asset(
+                        'assets/images/logo.jpg',
+                        fit: BoxFit.contain,
+                        errorBuilder: (ctx, _, __) => const Icon(
+                          Icons.business,
+                          color: Color(0xFF142B45),
+                          size: 24,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 12),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'HR Industries',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'HR Industries',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'ERP Platform',
-                        style: TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
+                        Text(
+                          'Group of Companies',
+                          style: TextStyle(
+                            color: Colors.white54,
+                            fontSize: 11,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -113,6 +126,7 @@ class _AppDrawer extends StatelessWidget {
       _NavItem(icon: Icons.inventory_2_rounded, label: 'Inventory', route: '/inventory'),
       _NavItem(icon: Icons.task_alt_rounded, label: 'Activities', route: '/activities'),
       _NavItem(icon: Icons.pending_actions_rounded, label: 'Pending Works', route: '/tasks'),
+      _NavItem(icon: Icons.people_alt_rounded, label: 'Employees', route: '/employees', color: AppColors.info),
       const _Divider(),
       _NavItem(icon: Icons.bar_chart_rounded, label: 'Reports', route: '/reports'),
       _NavItem(icon: Icons.folder_rounded, label: 'Documents', route: '/documents'),
