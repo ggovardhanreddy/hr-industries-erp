@@ -63,10 +63,12 @@ activities.get('/', authMiddleware, async (c) => {
     if (module === 'all' || module === 'dairy') {
       const milkRows = await db
         .prepare(
-          `SELECT mr.id, mr.record_date, mr.total_litres, c.name as cow_name, mr.created_at
+          `SELECT mr.id, mr.collection_date,
+                  (mr.morning_qty + mr.evening_qty) AS total_qty,
+                  c.name as cow_name, mr.created_at
            FROM milk_records mr
            JOIN cows c ON c.id = mr.cow_id
-           WHERE c.company_id = ?
+           WHERE mr.company_id = ?
            ORDER BY mr.created_at DESC LIMIT ?`,
         )
         .bind(companyId, 20)
@@ -77,7 +79,7 @@ activities.get('/', authMiddleware, async (c) => {
           id: `milk-${r.id}`,
           module: 'dairy',
           action: 'MILK_RECORD',
-          description: `Milk recorded — ${r.cow_name}: ${r.total_litres}L on ${r.record_date}`,
+          description: `Milk recorded — ${r.cow_name}: ${Number(r.total_qty).toFixed(1)} L on ${r.collection_date}`,
           entity_id: r.id as string,
           entity_name: r.cow_name as string,
           actor: null,
@@ -102,7 +104,7 @@ activities.get('/', authMiddleware, async (c) => {
           id: `cow-${r.id}`,
           module: 'dairy',
           action: 'COW_ADDED',
-          description: `Cow registered — ${r.name} (${r.tag_number}) [${r.breed ?? '—'}]`,
+          description: `Cow registered — ${r.name} (${r.tag_number ?? '—'}) [${r.breed ?? '—'}]`,
           entity_id: r.id as string,
           entity_name: r.name as string,
           actor: null,
@@ -115,7 +117,7 @@ activities.get('/', authMiddleware, async (c) => {
     if (module === 'all' || module === 'poultry') {
       const batchRows = await db
         .prepare(
-          `SELECT id, batch_number, breed, status, created_at
+          `SELECT id, batch_name, breed, status, initial_quantity, created_at
            FROM poultry_batches WHERE company_id = ?
            ORDER BY created_at DESC LIMIT ?`,
         )
@@ -127,9 +129,9 @@ activities.get('/', authMiddleware, async (c) => {
           id: `batch-${r.id}`,
           module: 'poultry',
           action: 'BATCH_CREATED',
-          description: `Poultry batch started — ${r.batch_number} (${r.breed ?? '—'}) · ${r.status}`,
+          description: `Poultry batch started — ${r.batch_name} · ${r.initial_quantity} birds (${r.breed ?? '—'}) · ${r.status}`,
           entity_id: r.id as string,
-          entity_name: r.batch_number as string,
+          entity_name: r.batch_name as string,
           actor: null,
           created_at: r.created_at as string,
         });
@@ -218,10 +220,11 @@ activities.get('/', authMiddleware, async (c) => {
     if (module === 'all' || module === 'paper') {
       const paperRows = await db
         .prepare(
-          `SELECT pp.id, pp.production_date, pp.output_tonnes, m.name as machine_name, pp.created_at
+          `SELECT pp.id, pp.production_date, pp.actual_output, pp.unit,
+                  m.name as machine_name, pp.created_at
            FROM paper_production pp
            JOIN paper_machines m ON m.id = pp.machine_id
-           WHERE m.company_id = ?
+           WHERE pp.company_id = ?
            ORDER BY pp.created_at DESC LIMIT ?`,
         )
         .bind(companyId, 10)
@@ -232,7 +235,7 @@ activities.get('/', authMiddleware, async (c) => {
           id: `paper-${r.id}`,
           module: 'paper',
           action: 'PRODUCTION',
-          description: `Paper produced — ${r.output_tonnes}T on ${r.production_date} [${r.machine_name}]`,
+          description: `Paper produced — ${r.actual_output ?? '—'} ${r.unit} on ${r.production_date} [${r.machine_name}]`,
           entity_id: r.id as string,
           entity_name: r.machine_name as string,
           actor: null,
