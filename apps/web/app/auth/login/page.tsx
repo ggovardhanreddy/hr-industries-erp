@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,7 +16,6 @@ const loginSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,10 +52,11 @@ export default function LoginPage() {
         return;
       }
 
-      // Store token in cookie (not HttpOnly so the middleware can read it client-side)
-      document.cookie = `hrg_session=${encodeURIComponent(result.token)}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
-      router.push('/dashboard');
-      router.refresh();
+      // Store token in cookie — use a hard redirect so the browser
+      // sends the cookie with the first request to the edge middleware
+      document.cookie = `hrg_session=${result.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
+      // Hard redirect — full page load ensures middleware sees the cookie
+      window.location.href = '/dashboard';
     } catch {
       setAuthError('Unable to connect. Please check your connection and try again.');
     } finally {

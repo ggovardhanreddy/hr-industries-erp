@@ -5,10 +5,10 @@ function isTokenAlive(token: string): boolean {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return false;
-    // Base64url → Base64 → JSON
-    const payload = JSON.parse(
-      atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))
-    ) as { exp?: number };
+    // Base64url → Base64 (replace chars + add required padding)
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '=='.slice(0, (4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
     if (!payload.exp) return false;
     // Allow 10s clock skew
     return Date.now() / 1000 < payload.exp - 10;
