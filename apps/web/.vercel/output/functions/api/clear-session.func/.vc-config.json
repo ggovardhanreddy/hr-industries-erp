@@ -1,0 +1,18 @@
+{
+  "runtime": "edge",
+  "name": "api/clear-session",
+  "deploymentTarget": "v8-worker",
+  "entrypoint": "index.js",
+  "assets": [],
+  "framework": {
+    "slug": "nextjs",
+    "version": "14.2.21"
+  },
+  "environment": {
+    "__NEXT_BUILD_ID": "n3SOlXC71LxM_j0HNzAf7",
+    "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "f/sLV39V+Pw+UEEzFPwWDEXaDLt8MyauVPitDSgFfaM=",
+    "__NEXT_PREVIEW_MODE_ID": "0e78a08c8a88736c06986abe444f2747",
+    "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "c857b1a647034932e9e02da4a34bb3c0b4d74357a574f3343f2755094d01028b",
+    "__NEXT_PREVIEW_MODE_SIGNING_KEY": "232e8a9223a0f1b61c4379347799a49334c3922c949ade595e0e305783c2b966"
+  }
+}

@@ -72,7 +72,7 @@
       "continue": true
     },
     {
-      "src": "^/_next/data/1Mr0ba84A1FzFh9oI51I_/(.*).json",
+      "src": "^/_next/data/n3SOlXC71LxM_j0HNzAf7/(.*).json",
       "dest": "/$1",
       "override": true,
       "continue": true,
@@ -102,7 +102,7 @@
         {
           "type": "header",
           "key": "x-prerender-revalidate",
-          "value": "6bba8bd88f4dd614390d336c3e33a390"
+          "value": "0e78a08c8a88736c06986abe444f2747"
         }
       ],
       "middlewarePath": "middleware",
@@ -119,7 +119,7 @@
           "key": "x-nextjs-data"
         }
       ],
-      "dest": "/_next/data/1Mr0ba84A1FzFh9oI51I_/index.json",
+      "dest": "/_next/data/n3SOlXC71LxM_j0HNzAf7/index.json",
       "continue": true,
       "override": true
     },
@@ -131,7 +131,7 @@
           "key": "x-nextjs-data"
         }
       ],
-      "dest": "/_next/data/1Mr0ba84A1FzFh9oI51I_/$1.json",
+      "dest": "/_next/data/n3SOlXC71LxM_j0HNzAf7/$1.json",
       "continue": true,
       "override": true
     },
@@ -171,7 +171,7 @@
       "handle": "filesystem"
     },
     {
-      "src": "^/_next/data/1Mr0ba84A1FzFh9oI51I_/(.*).json",
+      "src": "^/_next/data/n3SOlXC71LxM_j0HNzAf7/(.*).json",
       "dest": "/$1",
       "continue": true,
       "has": [
@@ -247,7 +247,7 @@
           "key": "x-nextjs-data"
         }
       ],
-      "dest": "/_next/data/1Mr0ba84A1FzFh9oI51I_/index.json",
+      "dest": "/_next/data/n3SOlXC71LxM_j0HNzAf7/index.json",
       "continue": true
     },
     {
@@ -258,11 +258,11 @@
           "key": "x-nextjs-data"
         }
       ],
-      "dest": "/_next/data/1Mr0ba84A1FzFh9oI51I_/$1.json",
+      "dest": "/_next/data/n3SOlXC71LxM_j0HNzAf7/$1.json",
       "continue": true
     },
     {
-      "src": "^/_next/data/1Mr0ba84A1FzFh9oI51I_/(.*).json",
+      "src": "^/_next/data/n3SOlXC71LxM_j0HNzAf7/(.*).json",
       "headers": {
         "x-nextjs-matched-path": "/$1"
       },
@@ -270,14 +270,14 @@
       "override": true
     },
     {
-      "src": "^/_next/data/1Mr0ba84A1FzFh9oI51I_/(.*).json",
+      "src": "^/_next/data/n3SOlXC71LxM_j0HNzAf7/(.*).json",
       "dest": "__next_data_catchall"
     },
     {
       "handle": "hit"
     },
     {
-      "src": "/_next/static/(?:[^/]+/pages|pages|chunks|runtime|css|image|media|1Mr0ba84A1FzFh9oI51I_)/.+",
+      "src": "/_next/static/(?:[^/]+/pages|pages|chunks|runtime|css|image|media|n3SOlXC71LxM_j0HNzAf7)/.+",
       "headers": {
         "cache-control": "public,max-age=31536000,immutable"
       },

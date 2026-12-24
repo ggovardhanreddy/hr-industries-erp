@@ -22,9 +22,10 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const rawToken = request.cookies.get('hrg_session')?.value;
 
-  // Skip static assets immediately
+  // Skip static assets and internal API routes immediately
   if (
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/api/') ||      // allow all /api/* routes through
     pathname.startsWith('/favicon') ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
   ) {

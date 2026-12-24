@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
 import { getServerUser } from '@/lib/api/server';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -16,13 +15,11 @@ export default async function AppLayout({
   const user = await getServerUser();
 
   if (!user) {
-    // Clear any stale/invalid token so middleware doesn't loop
-    const cookieStore = await cookies();
-    cookieStore.delete('hrg_session');
-    redirect('/auth/login');
+    // Redirect through the clear-session route handler which deletes the cookie
+    // before sending back to login — avoids the middleware redirect loop
+    redirect('/api/clear-session');
   }
 
-  // Build a Partner-compatible object from the API user
   const partner: Partner = {
     id: user!.partner_id ?? user!.id,
     company_id: user!.company_id,
