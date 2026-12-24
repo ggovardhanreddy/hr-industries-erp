@@ -85,13 +85,14 @@ jobs:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
 
+      - name: Install wrangler for deploy
+        run: npm install -g wrangler
+
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          packageManager: npm
-          command: pages deploy apps/web/.vercel/output/static --project-name=hrgroups --branch=main
+        run: wrangler pages deploy apps/web/.vercel/output/static --project-name=hrgroups --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # ─────────────────────────────────────────────────────────────
   # 4. Build Flutter Android APK (Phase 5 — non-blocking during migration)
