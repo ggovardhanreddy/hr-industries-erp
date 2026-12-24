@@ -17,7 +17,7 @@ const headers = {
 const USERS = [
   {
     full_name: 'Hemanth Reddy',
-    email: 'hemanth@hrindustries.in',
+    email: 'hemanth@hrgroups.com',
     password: 'HR@2027',
     role: 'owner',           // Super Admin / Owner
     permissions: ['initiate_payments', 'approve_payments', 'manage_partners',
@@ -25,14 +25,14 @@ const USERS = [
   },
   {
     full_name: 'Lohitha K',
-    email: 'lohitha@hrindustries.in',
+    email: 'lohitha@hrgroups.com',
     password: 'KL@2027',
     role: 'partner',
     permissions: ['initiate_payments', 'approve_payments', 'view_financials', 'manage_inventory'],
   },
   {
     full_name: 'Govardhan Reddy',
-    email: 'govardhan@hrindustries.in',
+    email: 'govardhan@hrgroups.com',
     password: 'GR@2027',
     role: 'partner',
     permissions: ['initiate_payments', 'approve_payments', 'view_financials', 'manage_inventory'],

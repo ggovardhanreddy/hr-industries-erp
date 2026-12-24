@@ -38,9 +38,9 @@ INSERT OR IGNORE INTO companies (
 -- Password hashes: placeholder 'CHANGE_ME' — replace before prod
 INSERT OR IGNORE INTO users (id, email, password_hash, full_name, created_at, updated_at)
 VALUES
-  ('user-hemanth-001',   'hemanth@hrindustries.in',   'CHANGE_ME', 'Hemanth Reddy',   datetime('now'), datetime('now')),
-  ('user-lohitha-002',   'lohitha@hrindustries.in',   'CHANGE_ME', 'Lohitha K',        datetime('now'), datetime('now')),
-  ('user-govardhan-003', 'govardhan@hrindustries.in', 'CHANGE_ME', 'Govardhan Reddy', datetime('now'), datetime('now'));
+  ('user-hemanth-001',   'hemanth@hrgroups.com',   'CHANGE_ME', 'Hemanth Reddy',   datetime('now'), datetime('now')),
+  ('user-lohitha-002',   'lohitha@hrgroups.com',   'CHANGE_ME', 'Lohitha K',        datetime('now'), datetime('now')),
+  ('user-govardhan-003', 'govardhan@hrgroups.com', 'CHANGE_ME', 'Govardhan Reddy', datetime('now'), datetime('now'));
 
 -- ============================================================
 -- PARTNERS
@@ -51,21 +51,21 @@ INSERT OR IGNORE INTO partners (
 ) VALUES
   (
     'partner-hemanth-001', 'comp-hrind-001', 'user-hemanth-001',
-    'Hemanth Reddy', 'hemanth@hrindustries.in', 'owner',
+    'Hemanth Reddy', 'hemanth@hrgroups.com', 'owner',
     50.0,
     '["*"]',
     'active', datetime('now'), datetime('now'), datetime('now')
   ),
   (
     'partner-lohitha-002', 'comp-hrind-001', 'user-lohitha-002',
-    'Lohitha K', 'lohitha@hrindustries.in', 'partner',
+    'Lohitha K', 'lohitha@hrgroups.com', 'partner',
     25.0,
     '["dairy.read","dairy.write","poultry.read","poultry.write","finance.read","tasks.read","tasks.write"]',
     'active', datetime('now'), datetime('now'), datetime('now')
   ),
   (
     'partner-govardhan-003', 'comp-hrind-001', 'user-govardhan-003',
-    'Govardhan Reddy', 'govardhan@hrindustries.in', 'partner',
+    'Govardhan Reddy', 'govardhan@hrgroups.com', 'partner',
     25.0,
     '["paper.read","paper.write","finance.read","inventory.read","inventory.write","tasks.read","tasks.write"]',
     'active', datetime('now'), datetime('now'), datetime('now')
