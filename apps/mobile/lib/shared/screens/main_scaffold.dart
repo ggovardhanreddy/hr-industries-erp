@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/supabase_client/supabase_client.dart';
 import '../theme/app_theme.dart';
 
 class MainScaffold extends StatelessWidget {
@@ -84,8 +85,8 @@ class _AppDrawer extends StatelessWidget {
               route: '/auth/login',
               currentRoute: currentRoute,
               onTap: () async {
-                // Sign out
-                context.go('/auth/login');
+                await hrGroupsApi.clearToken();
+                if (context.mounted) context.go('/auth/login');
               },
             ),
             const SizedBox(height: 8),

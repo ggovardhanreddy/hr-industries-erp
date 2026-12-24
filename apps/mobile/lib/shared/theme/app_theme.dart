@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Primary – Deep Navy
-  static const Color primaryNavy = Color(0xFF1E2563);
-  static const Color primaryNavyLight = Color(0xFF3438A3);
-  static const Color primaryNavyDark = Color(0xFF141852);
+  // Primary – Deep Navy (#142B45)
+  static const Color primaryNavy = Color(0xFF142B45);
+  static const Color primaryNavyLight = Color(0xFF1E3F63);
+  static const Color primaryNavyDark = Color(0xFF0D1E30);
 
-  // Secondary – Forest Green
-  static const Color secondaryGreen = Color(0xFF14532D);
-  static const Color secondaryGreenLight = Color(0xFF16A34A);
+  // Secondary – Forest Green (#176B4A)
+  static const Color secondaryGreen = Color(0xFF176B4A);
+  static const Color secondaryGreenLight = Color(0xFF1E9165);
 
   // Industry colors
   static const Color dairyAmber = Color(0xFFD97706);

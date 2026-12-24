@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../data/supabase_client/supabase_client.dart';
 import '../../../shared/theme/app_theme.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -24,26 +24,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _loadDashboard() async {
-    final supabase = Supabase.instance.client;
-    final userId = supabase.auth.currentUser?.id;
-    if (userId == null) return;
-
     try {
-      final partner = await supabase
-        .from('partners')
-        .select('company_id, companies(name)')
-        .eq('user_id', userId)
-        .single();
-
-      final companyId = partner['company_id'] as String;
-      _companyName = (partner['companies'] as Map?)?['name'] as String?;
-
-      final summaryData = await supabase
-        .rpc('get_dashboard_summary', params: {'p_company_id': companyId});
-
+      final data = await hrGroupsApi.get('/api/v1/dashboard/summary');
       if (mounted) {
         setState(() {
-          _summary = summaryData as Map<String, dynamic>?;
+          _summary = data['data'] as Map<String, dynamic>? ?? data;
+          _companyName = _summary?['company_name'] as String? ?? 'HR Industries';
           _isLoading = false;
         });
       }

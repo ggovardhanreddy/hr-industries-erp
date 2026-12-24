@@ -95,13 +95,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # ─────────────────────────────────────────────────────────────
-  # 4. Build Flutter Android APK (Phase 5 — non-blocking during migration)
+  # 4. Build Flutter Android APK
   # ─────────────────────────────────────────────────────────────
   build-android:
     name: 📱 Build Android APK
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    continue-on-error: true  # Phase 5: Flutter supabase→http migration in progress
     defaults:
       run:
         working-directory: apps/mobile
@@ -121,6 +120,9 @@ jobs:
 
       - name: Flutter pub get
         run: flutter pub get
+
+      - name: Scaffold Android & iOS platform directories
+        run: flutter create --platforms android,ios --org com.hrgroups --project-name hr_industries_erp .
 
       - name: Build APK
         run: flutter build apk --release --dart-define=API_URL=https://hrgroups-api.govardhan-reddy-g-94.workers.dev
