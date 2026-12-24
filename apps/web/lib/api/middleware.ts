@@ -34,11 +34,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   // ── Demo mode: bypass all auth checks ────────────────────────────────────────
+  // Allow everything through — including /auth/login so users can sign in
+  // to get full write access even while demo mode is active.
   if (IS_DEMO) {
-    // If someone lands on /auth/login in demo mode, send them straight to dashboard
-    if (pathname.startsWith('/auth')) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
     return NextResponse.next();
   }
 
