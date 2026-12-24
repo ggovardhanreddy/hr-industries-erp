@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
   FileText, PlusCircle, Search, Filter,
@@ -22,26 +22,19 @@ interface BillsListProps {
 type SortField = 'bill_date' | 'due_date' | 'total_amount' | 'outstanding';
 
 async function fetchBills(
-  companyId: string,
+  _companyId: string,
   filters: { status?: string; industry?: string; search?: string }
 ) {
-  const supabase = createClient();
-  let query = supabase
-    .from('bills')
-    .select(`
-      id, bill_number, bill_date, due_date,
-      total_amount, paid_amount, status, industry, description,
-      suppliers(id, name)
-    `)
-    .eq('company_id', companyId)
-    .order('bill_date', { ascending: false });
-
-  if (filters.status) query = query.eq('status', filters.status);
-  if (filters.industry) query = query.eq('industry', filters.industry as Industry);
-  if (filters.search) query = query.or(`bill_number.ilike.%${filters.search}%,description.ilike.%${filters.search}%`);
-
-  const { data } = await query.limit(100);
-  return data || [];
+  try {
+    const params = new URLSearchParams({ limit: '100' });
+    if (filters.status) params.set('status', filters.status);
+    if (filters.industry) params.set('industry', filters.industry);
+    if (filters.search) params.set('search', filters.search);
+    const res = await api.get<{ success: boolean; data: unknown[] }>(`/api/v1/finance/bills?${params}`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 const statuses = [

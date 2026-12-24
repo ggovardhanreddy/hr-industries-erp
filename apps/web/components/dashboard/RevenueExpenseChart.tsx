@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer,
@@ -12,23 +12,22 @@ interface RevenueExpenseChartProps {
   companyId?: string;
 }
 
-async function fetchMonthlyData(companyId: string) {
-  const supabase = createClient();
-  const { data } = await supabase.rpc('get_monthly_revenue_expenses', {
-    p_company_id: companyId,
-    p_months: 6,
-  });
-  return data || [];
+async function fetchMonthlyData() {
+  try {
+    const data = await api.get<any>('/api/v1/dashboard/monthly');
+    return Array.isArray(data) ? data : (data as any)?.data || [];
+  } catch {
+    return [];
+  }
 }
 
 export function RevenueExpenseChart({ companyId }: RevenueExpenseChartProps) {
   const { data, isLoading } = useQuery({
-    queryKey: ['monthly-chart', companyId],
-    queryFn: () => fetchMonthlyData(companyId!),
-    enabled: !!companyId,
+    queryKey: ['monthly-chart'],
+    queryFn: () => fetchMonthlyData(),
   });
 
-  const chartData = data || [
+  const chartData = data && data.length > 0 ? data : [
     { month: 'Jul', revenue: 0, expenses: 0 },
     { month: 'Aug', revenue: 0, expenses: 0 },
     { month: 'Sep', revenue: 0, expenses: 0 },

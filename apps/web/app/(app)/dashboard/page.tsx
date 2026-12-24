@@ -1,6 +1,6 @@
 export const runtime = 'edge';
 
-import { createClient } from '@/lib/supabase/server';
+import { serverApi } from '@/lib/api/server';
 import { DashboardMetricCard } from '@/components/dashboard/DashboardMetricCard';
 import { IndustrySummaryCard } from '@/components/dashboard/IndustrySummaryCard';
 import { RecentTransactionsTable } from '@/components/dashboard/RecentTransactionsTable';
@@ -17,30 +17,22 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = { title: 'Dashboard' };
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
+  let summary: any = null;
+  try {
+    summary = await serverApi('/api/v1/dashboard/summary');
+  } catch {
+    // Show empty state if API fails
+  }
 
-  // Get company info
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: partner } = await supabase
-    .from('partners')
-    .select('*, companies(*)')
-    .eq('user_id', user?.id)
-    .single();
-
-  // Dashboard summary from DB function
-  const { data: summary } = await supabase.rpc('get_dashboard_summary', {
-    p_company_id: partner?.company_id,
-  });
-
-  const metrics = summary || {
-    total_revenue: 0,
-    total_expenses: 0,
-    net_profit: 0,
-    cash_balance: 0,
-    receivables: 0,
-    payables: 0,
-    pending_approvals: 0,
-    bills_due: 0,
+  const metrics = {
+    total_revenue: summary?.total_revenue ?? 0,
+    total_expenses: summary?.total_expenses ?? 0,
+    net_profit: (summary?.total_revenue ?? 0) - (summary?.total_expenses ?? 0),
+    cash_balance: summary?.cash_balance ?? 0,
+    receivables: summary?.receivables ?? 0,
+    payables: summary?.payables ?? 0,
+    pending_approvals: summary?.pending_approvals ?? 0,
+    bills_due: summary?.overdue_tasks ?? summary?.bills_due ?? 0,
   };
 
   return (
@@ -51,7 +43,7 @@ export default async function DashboardPage() {
           Dashboard
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          {partner?.companies?.name ?? 'HR Industries'} · Financial Overview
+          HR Industries · Financial Overview
         </p>
       </div>
 
@@ -79,7 +71,7 @@ export default async function DashboardPage() {
           valueClassName={metrics.net_profit >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}
         />
         <DashboardMetricCard
-          title="Cash & Bank"
+          title="Cash &amp; Bank"
           value={formatCompactCurrency(metrics.cash_balance)}
           icon={Wallet}
           iconClassName="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
@@ -125,35 +117,26 @@ export default async function DashboardPage() {
       {/* Charts & Industry Summaries */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <RevenueExpenseChart companyId={partner?.company_id} />
+          <RevenueExpenseChart />
         </div>
         <div className="space-y-3">
           <h3 className="font-semibold text-gray-900 dark:text-white text-sm">
             Industry Performance
           </h3>
-          <IndustrySummaryCard
-            industry="dairy"
-            companyId={partner?.company_id}
-          />
-          <IndustrySummaryCard
-            industry="poultry"
-            companyId={partner?.company_id}
-          />
-          <IndustrySummaryCard
-            industry="paper"
-            companyId={partner?.company_id}
-          />
+          <IndustrySummaryCard industry="dairy" />
+          <IndustrySummaryCard industry="poultry" />
+          <IndustrySummaryCard industry="paper" />
         </div>
       </div>
 
       {/* Bottom widgets */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <RecentTransactionsTable companyId={partner?.company_id} />
+          <RecentTransactionsTable />
         </div>
         <div className="space-y-4">
-          <PendingApprovalsWidget companyId={partner?.company_id} />
-          <CashBalanceWidget companyId={partner?.company_id} />
+          <PendingApprovalsWidget />
+          <CashBalanceWidget />
         </div>
       </div>
     </div>

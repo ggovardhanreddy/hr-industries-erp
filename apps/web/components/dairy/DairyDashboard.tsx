@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
   Milk, Heart, Wheat, Activity, PlusCircle, AlertTriangle,
@@ -14,60 +14,42 @@ interface DairyDashboardProps {
   companyId?: string;
 }
 
-async function fetchDairyStats(companyId: string) {
-  const supabase = createClient();
-  const today = new Date().toISOString().split('T')[0];
-
-  const [
-    cowsRes,
-    milkTodayRes,
-    healthAlertsRes,
-    tasksPendingRes,
-  ] = await Promise.all([
-    supabase.from('cows').select('id, status').eq('company_id', companyId).is('deleted_at', null),
-    supabase.from('milk_records').select('morning_qty, evening_qty').eq('company_id', companyId).eq('collection_date', today),
-    supabase.from('cow_health_records').select('id').eq('company_id', companyId).gte('next_visit_date', today).lte('next_visit_date', today),
-    supabase.from('tasks').select('id').eq('company_id', companyId).eq('industry', 'dairy').eq('status', 'pending'),
-  ]);
-
-  const cows = cowsRes.data || [];
-  const activeCows = cows.filter(c => c.status === 'active').length;
-  const milkToday = (milkTodayRes.data || []).reduce(
-    (sum, r) => sum + r.morning_qty + r.evening_qty, 0
-  );
-
-  return {
-    totalCows: cows.length,
-    activeCows,
-    milkToday,
-    healthAlerts: healthAlertsRes.data?.length ?? 0,
-    pendingTasks: tasksPendingRes.data?.length ?? 0,
-  };
+async function fetchDairyStats(_companyId: string) {
+  try {
+    const [statsRes, milkRes] = await Promise.all([
+      api.get<{ success: boolean; data: { active: number; total: number; health_alerts: number; pending_tasks: number } }>(
+        '/api/v1/dairy/stats',
+      ).catch(() => null),
+      api.get<{ success: boolean; data: { total_litres: number } }>('/api/v1/dairy/milk/today').catch(() => null),
+    ]);
+    return {
+      totalCows: statsRes?.data?.total ?? 0,
+      activeCows: statsRes?.data?.active ?? 0,
+      milkToday: milkRes?.data?.total_litres ?? 0,
+      healthAlerts: statsRes?.data?.health_alerts ?? 0,
+      pendingTasks: statsRes?.data?.pending_tasks ?? 0,
+    };
+  } catch {
+    return { totalCows: 0, activeCows: 0, milkToday: 0, healthAlerts: 0, pendingTasks: 0 };
+  }
 }
 
-async function fetchRecentCows(companyId: string) {
-  const supabase = createClient();
-  const { data } = await supabase
-    .from('cows')
-    .select('id, cow_id, name, breed, status, shed, lactation_no')
-    .eq('company_id', companyId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false })
-    .limit(10);
-  return data || [];
+async function fetchRecentCows(_companyId: string) {
+  try {
+    const res = await api.get<{ success: boolean; data: unknown[] }>('/api/v1/dairy/cows?limit=10');
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
 }
 
-async function fetchTodayMilk(companyId: string) {
-  const supabase = createClient();
-  const today = new Date().toISOString().split('T')[0];
-  const { data } = await supabase
-    .from('milk_records')
-    .select('*, cows(cow_id, name)')
-    .eq('company_id', companyId)
-    .eq('collection_date', today)
-    .order('created_at', { ascending: false })
-    .limit(10);
-  return data || [];
+async function fetchTodayMilk(_companyId: string) {
+  try {
+    const res = await api.get<{ success: boolean; data: unknown[] }>('/api/v1/dairy/milk/today/records?limit=10');
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
 }
 
 const cowStatusConfig: Record<string, { label: string; className: string }> = {

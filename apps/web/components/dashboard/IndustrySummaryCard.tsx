@@ -6,20 +6,20 @@ import type { Industry } from '@hr-industries/types';
 import { industryConfig, formatCompactCurrency } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 
 interface IndustrySummaryCardProps {
   industry: Industry;
   companyId?: string;
 }
 
-async function fetchIndustrySummary(companyId: string, industry: Industry) {
-  const supabase = createClient();
-  const { data } = await supabase.rpc('get_industry_summary', {
-    p_company_id: companyId,
-    p_industry: industry,
-  });
-  return data;
+async function fetchIndustrySummary(industry: Industry) {
+  try {
+    const data = await api.get<any>(`/api/v1/dashboard/industry/${industry}`);
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 const industryIcons: Record<string, string> = {
@@ -31,9 +31,8 @@ const industryIcons: Record<string, string> = {
 export function IndustrySummaryCard({ industry, companyId }: IndustrySummaryCardProps) {
   const config = industryConfig[industry];
   const { data, isLoading } = useQuery({
-    queryKey: ['industry-summary', companyId, industry],
-    queryFn: () => fetchIndustrySummary(companyId!, industry),
-    enabled: !!companyId,
+    queryKey: ['industry-summary', industry],
+    queryFn: () => fetchIndustrySummary(industry),
   });
 
   const summary = data || { revenue: 0, expenses: 0, net_profit: 0 };

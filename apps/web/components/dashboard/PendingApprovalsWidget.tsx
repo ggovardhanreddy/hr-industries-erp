@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import { formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { CheckSquare, ChevronRight } from 'lucide-react';
@@ -10,23 +10,19 @@ interface PendingApprovalsWidgetProps {
   companyId?: string;
 }
 
-async function fetchPendingApprovals(companyId: string) {
-  const supabase = createClient();
-  const { data } = await supabase
-    .from('payments')
-    .select('id, payment_number, amount, description, created_at, industry')
-    .eq('company_id', companyId)
-    .eq('status', 'pending_approval')
-    .order('created_at', { ascending: false })
-    .limit(5);
-  return data || [];
+async function fetchPendingApprovals() {
+  try {
+    const data = await api.get<any>('/api/v1/finance/payments?status=pending_approval');
+    return Array.isArray(data) ? data : (data as any)?.data || [];
+  } catch {
+    return [];
+  }
 }
 
 export function PendingApprovalsWidget({ companyId }: PendingApprovalsWidgetProps) {
   const { data, isLoading } = useQuery({
-    queryKey: ['pending-approvals-widget', companyId],
-    queryFn: () => fetchPendingApprovals(companyId!),
-    enabled: !!companyId,
+    queryKey: ['pending-approvals-widget'],
+    queryFn: () => fetchPendingApprovals(),
   });
 
   return (
@@ -58,7 +54,7 @@ export function PendingApprovalsWidget({ companyId }: PendingApprovalsWidgetProp
         </div>
       ) : data && data.length > 0 ? (
         <div className="divide-y divide-gray-50 dark:divide-gray-800">
-          {data.map((payment) => (
+          {data.slice(0, 5).map((payment: any) => (
             <Link
               key={payment.id}
               href={`/payments/${payment.id}`}

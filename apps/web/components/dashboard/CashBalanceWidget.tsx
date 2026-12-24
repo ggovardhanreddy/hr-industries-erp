@@ -1,35 +1,32 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
-import { Landmark, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { Landmark, ArrowDownLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CashBalanceWidgetProps {
   companyId?: string;
 }
 
-async function fetchBankAccounts(companyId: string) {
-  const supabase = createClient();
-  const { data } = await supabase
-    .from('bank_accounts')
-    .select('id, name, account_type, current_balance')
-    .eq('company_id', companyId)
-    .eq('is_active', true)
-    .order('account_type');
-  return data || [];
+async function fetchBankAccounts() {
+  try {
+    const data = await api.get<any>('/api/v1/finance/accounts?type=bank');
+    return Array.isArray(data) ? data : (data as any)?.data || [];
+  } catch {
+    return [];
+  }
 }
 
 export function CashBalanceWidget({ companyId }: CashBalanceWidgetProps) {
   const { data, isLoading } = useQuery({
-    queryKey: ['bank-balances-widget', companyId],
-    queryFn: () => fetchBankAccounts(companyId!),
-    enabled: !!companyId,
+    queryKey: ['bank-balances-widget'],
+    queryFn: () => fetchBankAccounts(),
   });
 
-  const total = data?.reduce((sum, acc) => sum + acc.current_balance, 0) ?? 0;
+  const total = data?.reduce((sum: number, acc: any) => sum + (acc.current_balance ?? 0), 0) ?? 0;
 
   return (
     <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
@@ -37,7 +34,7 @@ export function CashBalanceWidget({ companyId }: CashBalanceWidgetProps) {
         <div className="flex items-center gap-2">
           <Landmark className="w-4 h-4 text-brand-navy-700 dark:text-brand-navy-400" />
           <h3 className="font-semibold text-gray-900 dark:text-white text-sm">
-            Bank & Cash
+            Bank &amp; Cash
           </h3>
         </div>
         <Link href="/bank" className="text-xs text-brand-navy-600 hover:underline">
@@ -61,7 +58,7 @@ export function CashBalanceWidget({ companyId }: CashBalanceWidgetProps) {
           </div>
         ) : data && data.length > 0 ? (
           <div className="space-y-2">
-            {data.map((account) => (
+            {data.map((account: any) => (
               <div
                 key={account.id}
                 className="flex items-center justify-between p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50"

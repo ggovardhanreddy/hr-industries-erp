@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/client';
 import { Building2, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import Link from 'next/link';
 
@@ -34,20 +33,24 @@ export default function LoginPage() {
     setIsLoading(true);
     setAuthError(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: data.email,
-      password: data.password,
-    });
-
-    if (error) {
-      setAuthError(error.message);
+    const response = await fetch(
+      \`\${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login\`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: data.email, password: data.password }),
+        credentials: 'include',
+      }
+    );
+    const result = await response.json();
+    if (!result.success) {
+      setAuthError(result.error || 'Invalid email or password');
       setIsLoading(false);
       return;
     }
-
+    // Store token in cookie
+    document.cookie = \`hrg_session=\${result.token}; path=/; max-age=\${7 * 24 * 60 * 60}; SameSite=Lax\`;
     router.push('/dashboard');
-    router.refresh();
   };
 
   return (
@@ -55,7 +58,7 @@ export default function LoginPage() {
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute inset-0" style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
+          backgroundImage: \`radial-gradient(circle at 1px 1px, white 1px, transparent 0)\`,
           backgroundSize: '40px 40px'
         }} />
       </div>

@@ -1,21 +1,15 @@
 export const runtime = 'edge';
 
-import { createClient } from '@/lib/supabase/server';
-import Link from 'next/link';
+import { getServerUser } from '@/lib/api/server';
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { DairyDashboard } from '@/components/dairy/DairyDashboard';
 
 export const metadata: Metadata = { title: 'Dairy – HR Farms' };
 
 export default async function DairyPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getServerUser();
+  if (!user) redirect('/auth/login');
 
-  const { data: partner } = await supabase
-    .from('partners')
-    .select('company_id')
-    .eq('user_id', user?.id)
-    .single();
-
-  return <DairyDashboard companyId={partner?.company_id} />;
+  return <DairyDashboard companyId={user?.company_id} />;
 }

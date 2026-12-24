@@ -27,7 +27,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
-import { createClient } from '@/lib/supabase/client';
+import { clearToken } from '@/lib/api/client';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
@@ -75,8 +75,16 @@ export function AppSidebar({ partner }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   const handleLogout = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    // Call API logout endpoint to invalidate server session, then clear local cookie
+    try {
+      await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL ?? 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/logout`,
+        { method: 'POST', credentials: 'include' },
+      );
+    } catch {
+      // Best-effort — clear cookie regardless
+    }
+    clearToken();
     router.push('/auth/login');
   };
 

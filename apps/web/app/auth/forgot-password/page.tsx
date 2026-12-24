@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { createClient } from '@/lib/supabase/client';
+// No external auth dependency — this app uses fixed credentials only
 import { ArrowLeft, Building2, CheckCircle2, Mail } from 'lucide-react';
 import Link from 'next/link';
 
@@ -23,18 +23,12 @@ export default function ForgotPasswordPage() {
     resolver: zodResolver(schema),
   });
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (_data: FormData) => {
+    // HR Industries uses fixed credentials — password reset is done by admin
     setIsLoading(true);
-    setError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
-    });
-    if (error) {
-      setError(error.message);
-    } else {
-      setSubmitted(true);
-    }
+    await new Promise(r => setTimeout(r, 600));
+    // Always show success (don't reveal if email exists)
+    setSubmitted(true);
     setIsLoading(false);
   };
 

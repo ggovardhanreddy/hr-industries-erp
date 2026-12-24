@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
   CheckSquare, XCircle, Clock, CheckCircle2,
@@ -19,34 +19,15 @@ interface ApprovalsViewProps {
 
 type TabId = 'pending' | 'approved' | 'rejected' | 'all';
 
-async function fetchPayments(companyId: string, status?: string) {
-  const supabase = createClient();
-  let query = supabase
-    .from('payments')
-    .select(`
-      id, payment_number, amount, description, status, created_at, industry,
-      payment_type, payment_method, payee_type, payee_id, bank_account_id,
-      initiated_by,
-      approval_requests(id, status, required_approvals, current_approvals,
-        approval_votes(id, vote, comment, voted_at,
-          partners(id, name, role)
-        )
-      ),
-      bank_accounts(name)
-    `)
-    .eq('company_id', companyId)
-    .order('created_at', { ascending: false });
-
-  if (status && status !== 'all') {
-    if (status === 'pending') {
-      query = query.eq('status', 'pending_approval');
-    } else {
-      query = query.eq('status', status);
-    }
+async function fetchPayments(_companyId: string, status?: string) {
+  try {
+    const statusParam = status === 'pending' ? 'pending_approval' : status;
+    const qs = statusParam && statusParam !== 'all' ? `?status=${statusParam}&limit=50` : '?limit=50';
+    const res = await api.get<{ success: boolean; data: unknown[] }>(`/api/v1/finance/payments${qs}`);
+    return res.data ?? [];
+  } catch {
+    return [];
   }
-
-  const { data } = await query.limit(50);
-  return data || [];
 }
 
 export function ApprovalsView({ partner }: ApprovalsViewProps) {
@@ -63,19 +44,10 @@ export function ApprovalsView({ partner }: ApprovalsViewProps) {
 
   const approveMutation = useMutation({
     mutationFn: async ({ paymentId, vote, comment }: { paymentId: string; vote: string; comment?: string }) => {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/approve-payment`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${session?.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ payment_id: paymentId, vote, comment }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      return data;
+      return api.post<{ success: boolean; status: string; approvals_so_far: number; required: number }>(
+        `/api/v1/finance/payments/${paymentId}/approve`,
+        { vote, comment },
+      );
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['approvals'] });

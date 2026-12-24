@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { Bell, Search, Moon, Sun, ChevronDown } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { cn } from '@/lib/utils';
-import { createClient } from '@/lib/supabase/client';
+// Header has no Supabase dependency — logout is handled in AppSidebar
 
 const industryBadges = [
   { label: 'Dairy', href: '/dairy', color: 'bg-amber-100 text-amber-800 hover:bg-amber-200' },

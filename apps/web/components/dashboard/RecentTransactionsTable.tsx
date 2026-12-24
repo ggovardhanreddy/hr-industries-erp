@@ -1,32 +1,28 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { createClient } from '@/lib/supabase/client';
+import { api } from '@/lib/api/client';
 import Link from 'next/link';
-import { formatDate, formatCurrency, getBillStatusConfig, industryConfig } from '@/lib/utils';
+import { formatDate, formatCurrency, industryConfig } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
 interface RecentTransactionsTableProps {
   companyId?: string;
 }
 
-async function fetchRecentTransactions(companyId: string) {
-  const supabase = createClient();
-  const { data } = await supabase
-    .from('journal_entries')
-    .select('id, entry_number, entry_date, description, industry, total_debit, status, reference_type')
-    .eq('company_id', companyId)
-    .eq('status', 'posted')
-    .order('entry_date', { ascending: false })
-    .limit(10);
-  return data || [];
+async function fetchRecentTransactions() {
+  try {
+    const data = await api.get<any>('/api/v1/finance/transactions');
+    return Array.isArray(data) ? data : (data as any)?.data || [];
+  } catch {
+    return [];
+  }
 }
 
 export function RecentTransactionsTable({ companyId }: RecentTransactionsTableProps) {
   const { data, isLoading } = useQuery({
-    queryKey: ['recent-transactions', companyId],
-    queryFn: () => fetchRecentTransactions(companyId!),
-    enabled: !!companyId,
+    queryKey: ['recent-transactions'],
+    queryFn: () => fetchRecentTransactions(),
   });
 
   return (
@@ -62,7 +58,7 @@ export function RecentTransactionsTable({ companyId }: RecentTransactionsTablePr
               </tr>
             </thead>
             <tbody>
-              {data.map((entry) => {
+              {data.map((entry: any) => {
                 const cfg = industryConfig[entry.industry as keyof typeof industryConfig];
                 return (
                   <tr key={entry.id} className="border-b border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
