@@ -62,11 +62,19 @@ app.notFound((c) => {
 });
 
 // ── Demo mode: block ALL write operations (POST/PATCH/PUT/DELETE) ─────────────
-// This runs after authMiddleware has set c.get('user'). Routes that use
-// authMiddleware will have role='demo' for demo token requests.
+// Runs BEFORE per-route authMiddleware, so we inspect the raw Bearer token
+// directly — c.get('user') is not yet set at this point.
 app.use('/api/v1/*', async (c, next) => {
-  const user = c.get('user');
-  if (user?.role === 'demo' && c.req.method !== 'GET' && c.req.method !== 'OPTIONS') {
+  if (c.env.DEMO_MODE !== 'true') { await next(); return; }
+
+  const authHeader = c.req.header('Authorization');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+
+  if (
+    token === c.env.DEMO_TOKEN &&
+    c.req.method !== 'GET' &&
+    c.req.method !== 'OPTIONS'
+  ) {
     return c.json(
       {
         success: false,
