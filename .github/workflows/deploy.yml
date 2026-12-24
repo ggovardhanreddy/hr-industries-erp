@@ -6,9 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
 jobs:
   # ─────────────────────────────────────────────────────────────
   # 1. Deploy Cloudflare Workers API
@@ -26,16 +23,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: workers/api/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
       - name: Deploy Worker
-        run: npx wrangler deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/api
+          command: deploy
 
   # ─────────────────────────────────────────────────────────────
   # 2. Apply D1 Database Migrations
@@ -48,31 +46,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install wrangler
-        run: npm install -g wrangler
-
       - name: Apply migrations
-        run: |
-          wrangler d1 execute hrgroups-db --file db/migrations/0001_initial.sql --remote --yes 2>/dev/null || true
-          echo "Migrations applied (errors ignored for already-existing tables)"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 execute hrgroups-db --file db/migrations/0001_initial.sql --remote --yes
+        continue-on-error: true  # Ignore "table already exists" errors
 
   # ─────────────────────────────────────────────────────────────
-  # 3. Deploy Next.js to Cloudflare Pages
+  # 3. Build Next.js for Cloudflare Pages
   # ─────────────────────────────────────────────────────────────
-  deploy-pages:
+  build-and-deploy-pages:
     name: 🌐 Deploy to Cloudflare Pages
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
 
@@ -84,19 +72,24 @@ jobs:
         run: npm install -g pnpm@9
 
       - name: Install dependencies
-        run: cd ../.. && pnpm install
+        run: pnpm install
 
       - name: Build with @cloudflare/next-on-pages
+        working-directory: apps/web
         run: npx @cloudflare/next-on-pages@1
         env:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
 
       - name: Deploy to Cloudflare Pages
-        run: npx wrangler pages deploy .vercel/output/static --project-name hrgroups --branch main
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: hrgroups
+          directory: apps/web/.vercel/output/static
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          branch: main
 
   # ─────────────────────────────────────────────────────────────
   # 4. Build Flutter Android APK
@@ -126,9 +119,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
-        env:
-          API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
+        run: flutter build apk --release --dart-define=API_URL=https://hrgroups-api.govardhan-reddy-g-94.workers.dev
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -137,7 +128,7 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
-      - name: Create GitHub Release (on tag)
+      - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:

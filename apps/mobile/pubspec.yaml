@@ -10,8 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # Supabase
-  supabase_flutter: ^2.8.0
+  # HTTP client for Cloudflare Workers API (replaces supabase_flutter)
+  shared_preferences: ^2.3.3
 
   # State Management
   flutter_riverpod: ^2.6.1
