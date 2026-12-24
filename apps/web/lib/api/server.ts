@@ -1,10 +1,12 @@
-import { cookies } from 'next/headers';
+import { headers } from 'next/headers';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev';
 
 export async function serverApi<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('hrg_session')?.value;
+  // Read from x-auth-token injected by middleware — works reliably on Cloudflare Pages.
+  // cookies() from next/headers does NOT work in CF Pages edge runtime.
+  const headerStore = await headers();
+  const token = headerStore.get('x-auth-token') ?? undefined;
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {

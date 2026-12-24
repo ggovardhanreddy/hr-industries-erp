@@ -17,21 +17,22 @@ function isTokenAlive(token: string): boolean {
   }
 }
 
-/** JWT cookie auth guard — replaces Supabase middleware */
+/** JWT cookie auth guard */
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const rawToken = request.cookies.get('hrg_session')?.value;
 
   // Skip static assets and internal API routes immediately
   if (
     pathname.startsWith('/_next') ||
-    pathname.startsWith('/api/') ||      // allow all /api/* routes through
+    pathname.startsWith('/api/') ||
     pathname.startsWith('/favicon') ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
   ) {
     return NextResponse.next();
   }
 
+  // Read token from cookie — works reliably in middleware
+  const rawToken = request.cookies.get('hrg_session')?.value;
   const isAuthRoute = pathname.startsWith('/auth');
 
   // Check if the token is actually valid (not just present)
@@ -52,6 +53,14 @@ export async function updateSession(request: NextRequest) {
   // Valid token on an auth page → redirect to dashboard
   if (hasValidToken && isAuthRoute) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
+  // ── Inject token into a request header so server components can read it
+  // via headers() — more reliable than cookies() on Cloudflare Pages edge
+  if (hasValidToken && rawToken) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-auth-token', rawToken);
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   return NextResponse.next();
