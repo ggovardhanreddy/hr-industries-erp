@@ -19,12 +19,15 @@ interface ApprovalsViewProps {
 
 type TabId = 'pending' | 'approved' | 'rejected' | 'all';
 
-async function fetchPayments(_companyId: string, status?: string) {
+async function fetchPayments(status?: string) {
   try {
-    const statusParam = status === 'pending' ? 'pending_approval' : status;
-    const qs = statusParam && statusParam !== 'all' ? `?status=${statusParam}&limit=50` : '?limit=50';
-    const res = await api.get<{ success: boolean; data: unknown[] }>(`/api/v1/finance/payments${qs}`);
-    return res.data ?? [];
+    let path = '/api/v1/finance/payments';
+    if (status && status !== 'all') {
+      const apiStatus = status === 'pending' ? 'pending_approval' : status;
+      path += `?status=${apiStatus}`;
+    }
+    const data = await api.get<any>(path);
+    return Array.isArray(data) ? data : (data as any)?.data || [];
   } catch {
     return [];
   }
@@ -38,26 +41,27 @@ export function ApprovalsView({ partner }: ApprovalsViewProps) {
 
   const { data: payments, isLoading } = useQuery({
     queryKey: ['approvals', partner?.company_id, activeTab],
-    queryFn: () => fetchPayments(partner!.company_id, activeTab),
+    queryFn: () => fetchPayments(activeTab),
     enabled: !!partner?.company_id,
   });
 
   const approveMutation = useMutation({
     mutationFn: async ({ paymentId, vote, comment }: { paymentId: string; vote: string; comment?: string }) => {
-      return api.post<{ success: boolean; status: string; approvals_so_far: number; required: number }>(
-        `/api/v1/finance/payments/${paymentId}/approve`,
-        { vote, comment },
-      );
+      const qs = `?vote=${vote}${comment ? '&comment=' + encodeURIComponent(comment) : ''}`;
+      return api.get<any>(`/api/v1/finance/payments/${paymentId}/approve${qs}`);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
       queryClient.invalidateQueries({ queryKey: ['pending-approvals-widget'] });
-      if (data.status === 'fully_approved') {
+      if (data?.status === 'fully_approved') {
         toast.success('Payment fully approved! Ready for execution.');
-      } else if (data.status === 'rejected') {
+      } else if (data?.status === 'rejected') {
         toast.info('Payment rejected.');
       } else {
-        toast.success(`Approval recorded. ${data.approvals_so_far}/${data.required} approvals received.`);
+        toast.success(data?.approvals_so_far != null
+          ? `Approval recorded. ${data.approvals_so_far}/${data.required} approvals received.`
+          : 'Action recorded.'
+        );
       }
       setRejectingId(null);
       setRejectReason('');

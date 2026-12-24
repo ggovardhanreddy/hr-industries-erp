@@ -1,17 +1,12 @@
 
-
 const nextConfig = {
   transpilePackages: ['@hr-industries/types'],
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-        pathname: '/storage/v1/object/**',
-      },
-    ],
     // Required for Cloudflare Pages
     unoptimized: true,
+  },
+  env: {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev',
   },
   experimental: {
     serverActions: {

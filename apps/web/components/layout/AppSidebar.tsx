@@ -27,7 +27,6 @@ import {
   LogOut,
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
-import { clearToken } from '@/lib/api/client';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
@@ -84,7 +83,7 @@ export function AppSidebar({ partner }: AppSidebarProps) {
     } catch {
       // Best-effort — clear cookie regardless
     }
-    clearToken();
+    document.cookie = 'hrg_session=; path=/; max-age=0; SameSite=Lax';
     router.push('/auth/login');
   };
 

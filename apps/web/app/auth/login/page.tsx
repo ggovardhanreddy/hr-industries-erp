@@ -34,7 +34,7 @@ export default function LoginPage() {
     setAuthError(null);
 
     const response = await fetch(
-      \`\${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login\`,
+      `${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -49,7 +49,7 @@ export default function LoginPage() {
       return;
     }
     // Store token in cookie
-    document.cookie = \`hrg_session=\${result.token}; path=/; max-age=\${7 * 24 * 60 * 60}; SameSite=Lax\`;
+    document.cookie = `hrg_session=${result.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
     router.push('/dashboard');
   };
 
@@ -58,7 +58,7 @@ export default function LoginPage() {
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute inset-0" style={{
-          backgroundImage: \`radial-gradient(circle at 1px 1px, white 1px, transparent 0)\`,
+          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
           backgroundSize: '40px 40px'
         }} />
       </div>

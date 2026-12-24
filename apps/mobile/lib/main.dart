@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config/app_config.dart';
 import 'core/routing/app_router.dart';
+import 'data/supabase_client/supabase_client.dart';
 import 'shared/theme/app_theme.dart';
 
 void main() async {
@@ -13,12 +14,8 @@ void main() async {
   // Initialize Hive for offline storage
   await Hive.initFlutter();
 
-  // Initialize Supabase
-  await Supabase.initialize(
-    url: AppConfig.supabaseUrl,
-    anonKey: AppConfig.supabaseAnonKey,
-    debug: AppConfig.isDebug,
-  );
+  // Initialize HRGroups API client (restore saved token)
+  await hrGroupsApi.init();
 
   runApp(
     const ProviderScope(

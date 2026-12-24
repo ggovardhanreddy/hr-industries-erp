@@ -5,8 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
-  FileText, PlusCircle, Search, Filter,
-  ChevronDown, ExternalLink,
+  FileText, PlusCircle, Search,
 } from 'lucide-react';
 import {
   formatCurrency, formatDate, getBillStatusConfig,
@@ -19,19 +18,17 @@ interface BillsListProps {
   companyId?: string;
 }
 
-type SortField = 'bill_date' | 'due_date' | 'total_amount' | 'outstanding';
-
 async function fetchBills(
-  _companyId: string,
   filters: { status?: string; industry?: string; search?: string }
 ) {
   try {
-    const params = new URLSearchParams({ limit: '100' });
+    const params = new URLSearchParams();
     if (filters.status) params.set('status', filters.status);
     if (filters.industry) params.set('industry', filters.industry);
     if (filters.search) params.set('search', filters.search);
-    const res = await api.get<{ success: boolean; data: unknown[] }>(`/api/v1/finance/bills?${params}`);
-    return res.data ?? [];
+    const qs = params.toString();
+    const data = await api.get<any>(`/api/v1/finance/bills${qs ? '?' + qs : ''}`);
+    return Array.isArray(data) ? data : (data as any)?.data || [];
   } catch {
     return [];
   }
@@ -61,16 +58,15 @@ export function BillsList({ companyId }: BillsListProps) {
   const [industryFilter, setIndustryFilter] = useState('');
 
   const { data: bills, isLoading } = useQuery({
-    queryKey: ['bills', companyId, statusFilter, industryFilter, search],
-    queryFn: () => fetchBills(companyId!, {
+    queryKey: ['bills', statusFilter, industryFilter, search],
+    queryFn: () => fetchBills({
       status: statusFilter || undefined,
       industry: industryFilter || undefined,
       search: search || undefined,
     }),
-    enabled: !!companyId,
   });
 
-  const totalOutstanding = bills?.reduce((sum, b) => sum + (b.total_amount - b.paid_amount), 0) ?? 0;
+  const totalOutstanding = bills?.reduce((sum: number, b: any) => sum + (b.total_amount - b.paid_amount), 0) ?? 0;
   const totalBills = bills?.length ?? 0;
 
   return (
@@ -78,7 +74,7 @@ export function BillsList({ companyId }: BillsListProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bills & Invoices</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bills &amp; Invoices</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             {totalBills} bills · Outstanding: {formatCurrency(totalOutstanding)}
           </p>
@@ -209,7 +205,6 @@ export function BillsList({ companyId }: BillsListProps) {
                           href={`/bills/${bill.id}`}
                           className="inline-flex items-center gap-1 text-xs text-brand-navy-600 hover:text-brand-navy-800 dark:text-brand-navy-400"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
                           View
                         </Link>
                       </td>

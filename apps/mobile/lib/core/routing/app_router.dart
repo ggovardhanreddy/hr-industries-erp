@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../data/supabase_client/supabase_client.dart';
 
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
@@ -28,13 +28,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/dashboard',
     redirect: (context, state) {
-      final session = Supabase.instance.client.auth.currentSession;
+      final isAuthenticated = hrGroupsApi.isAuthenticated;
       final isAuth = state.matchedLocation.startsWith('/auth');
 
-      if (session == null && !isAuth) {
+      if (!isAuthenticated && !isAuth) {
         return '/auth/login';
       }
-      if (session != null && isAuth) {
+      if (isAuthenticated && isAuth) {
         return '/dashboard';
       }
       return null;

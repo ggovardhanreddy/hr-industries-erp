@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:http/http.dart' as http;
 
+import '../../../core/config/app_config.dart';
+import '../../../data/supabase_client/supabase_client.dart';
 import '../../../shared/theme/app_theme.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -30,21 +33,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() { _isLoading = true; _errorMessage = null; });
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
+      final response = await http.post(
+        Uri.parse('${AppConfig.apiUrl}/api/v1/auth/login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': _emailController.text.trim(),
+          'password': _passwordController.text,
+        }),
       );
 
-      if (mounted) context.go('/dashboard');
-    } on AuthException catch (e) {
-      setState(() { _errorMessage = e.message; });
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final token = data['token'] as String;
+        await hrGroupsApi.setToken(token);
+        if (mounted) context.go('/dashboard');
+      } else {
+        setState(() {
+          _errorMessage = data['error'] as String? ?? 'Invalid email or password';
+        });
+      }
     } catch (e) {
-      setState(() { _errorMessage = 'An unexpected error occurred. Please try again.'; });
+      setState(() {
+        _errorMessage = 'Unable to connect. Please check your internet connection.';
+      });
     } finally {
-      if (mounted) setState(() { _isLoading = false; });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -147,16 +167,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               decoration: BoxDecoration(
                                 color: AppColors.error.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                                border: Border.all(
+                                    color: AppColors.error.withOpacity(0.3)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.error_outline, color: AppColors.error, size: 16),
+                                  const Icon(Icons.error_outline,
+                                      color: AppColors.error, size: 16),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       _errorMessage!,
-                                      style: const TextStyle(color: AppColors.error, fontSize: 13),
+                                      style: const TextStyle(
+                                          color: AppColors.error, fontSize: 13),
                                     ),
                                   ),
                                 ],
@@ -172,12 +195,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
                               labelText: 'Email address',
-                              prefixIcon: Icon(Icons.email_outlined, size: 20),
+                              prefixIcon:
+                                  Icon(Icons.email_outlined, size: 20),
                               hintText: 'partner@hrindustries.com',
                             ),
                             validator: (v) {
-                              if (v == null || v.isEmpty) return 'Email is required';
-                              if (!v.contains('@')) return 'Enter a valid email';
+                              if (v == null || v.isEmpty) {
+                                return 'Email is required';
+                              }
+                              if (!v.contains('@')) {
+                                return 'Enter a valid email';
+                              }
                               return null;
                             },
                           ),
@@ -191,18 +219,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onFieldSubmitted: (_) => _login(),
                             decoration: InputDecoration(
                               labelText: 'Password',
-                              prefixIcon: const Icon(Icons.lock_outlined, size: 20),
+                              prefixIcon:
+                                  const Icon(Icons.lock_outlined, size: 20),
                               suffixIcon: IconButton(
                                 icon: Icon(
-                                  _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  _showPassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
                                   size: 20,
                                 ),
-                                onPressed: () => setState(() => _showPassword = !_showPassword),
+                                onPressed: () => setState(
+                                    () => _showPassword = !_showPassword),
                               ),
                             ),
                             validator: (v) {
-                              if (v == null || v.isEmpty) return 'Password is required';
-                              if (v.length < 6) return 'Password must be at least 6 characters';
+                              if (v == null || v.isEmpty) {
+                                return 'Password is required';
+                              }
+                              if (v.length < 6) {
+                                return 'Password must be at least 6 characters';
+                              }
                               return null;
                             },
                           ),
@@ -212,7 +248,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: () => context.push('/auth/forgot-password'),
+                              onPressed: () =>
+                                  context.push('/auth/forgot-password'),
                               child: const Text(
                                 'Forgot password?',
                                 style: TextStyle(fontSize: 13),
@@ -228,15 +265,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             child: ElevatedButton(
                               onPressed: _isLoading ? null : _login,
                               child: _isLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                    ),
-                                  )
-                                : const Text('Sign in to HR Industries'),
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                                Colors.white),
+                                      ),
+                                    )
+                                  : const Text('Sign in to HR Industries'),
                             ),
                           ),
                         ],

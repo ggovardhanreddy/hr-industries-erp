@@ -1,16 +1,12 @@
 /// HR Industries ERP – App Configuration
-/// Set your Supabase credentials here (or use --dart-define at build time)
+/// Uses Cloudflare Workers API — no Supabase keys needed
 class AppConfig {
   AppConfig._();
 
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: 'https://your-project.supabase.co',
-  );
-
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: 'your-anon-key',
+  /// Cloudflare Workers API base URL
+  static const String apiUrl = String.fromEnvironment(
+    'API_URL',
+    defaultValue: 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev',
   );
 
   static const bool isDebug = bool.fromEnvironment(

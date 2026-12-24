@@ -49,8 +49,7 @@ dependencies:
   firebase_messaging: ^15.1.6
   flutter_local_notifications: ^18.0.1
 
-  # Icons
-  lucide_icons: ^0.0.4
+  # Icons (using Material icons built into Flutter)
 
 dev_dependencies:
   flutter_test:

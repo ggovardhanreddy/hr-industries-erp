@@ -4,49 +4,54 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
-  Milk, Heart, Wheat, Activity, PlusCircle, AlertTriangle,
-  TrendingUp, ChevronRight, Stethoscope, Calendar,
+  Milk, PlusCircle, AlertTriangle,
+  ChevronRight,
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
-import { DashboardMetricCard } from '@/components/dashboard/DashboardMetricCard';
 
 interface DairyDashboardProps {
   companyId?: string;
 }
 
-async function fetchDairyStats(_companyId: string) {
+async function fetchDairyStats() {
   try {
-    const [statsRes, milkRes] = await Promise.all([
-      api.get<{ success: boolean; data: { active: number; total: number; health_alerts: number; pending_tasks: number } }>(
-        '/api/v1/dairy/stats',
-      ).catch(() => null),
-      api.get<{ success: boolean; data: { total_litres: number } }>('/api/v1/dairy/milk/today').catch(() => null),
+    const [cowsData, milkData] = await Promise.all([
+      api.get<any>('/api/v1/dairy/cows'),
+      api.get<any>('/api/v1/dairy/milk/today'),
     ]);
+    const cows = Array.isArray(cowsData) ? cowsData : (cowsData as any)?.data || [];
+    const activeCows = cows.filter((c: any) => c.status === 'active').length;
+    const milkToday = typeof milkData === 'number'
+      ? milkData
+      : (milkData as any)?.total ?? (milkData as any)?.total_qty ?? 0;
     return {
-      totalCows: statsRes?.data?.total ?? 0,
-      activeCows: statsRes?.data?.active ?? 0,
-      milkToday: milkRes?.data?.total_litres ?? 0,
-      healthAlerts: statsRes?.data?.health_alerts ?? 0,
-      pendingTasks: statsRes?.data?.pending_tasks ?? 0,
+      totalCows: cows.length,
+      activeCows,
+      milkToday,
+      healthAlerts: 0,
+      pendingTasks: 0,
     };
   } catch {
     return { totalCows: 0, activeCows: 0, milkToday: 0, healthAlerts: 0, pendingTasks: 0 };
   }
 }
 
-async function fetchRecentCows(_companyId: string) {
+async function fetchRecentCows() {
   try {
-    const res = await api.get<{ success: boolean; data: unknown[] }>('/api/v1/dairy/cows?limit=10');
-    return res.data ?? [];
+    const data = await api.get<any>('/api/v1/dairy/cows');
+    const cows = Array.isArray(data) ? data : (data as any)?.data || [];
+    return cows.slice(0, 10);
   } catch {
     return [];
   }
 }
 
-async function fetchTodayMilk(_companyId: string) {
+async function fetchTodayMilk() {
   try {
-    const res = await api.get<{ success: boolean; data: unknown[] }>('/api/v1/dairy/milk/today/records?limit=10');
-    return res.data ?? [];
+    const data = await api.get<any>('/api/v1/dairy/milk/today');
+    if (Array.isArray(data)) return data;
+    if ((data as any)?.records) return (data as any).records;
+    return [];
   } catch {
     return [];
   }
@@ -63,20 +68,17 @@ const cowStatusConfig: Record<string, { label: string; className: string }> = {
 export function DairyDashboard({ companyId }: DairyDashboardProps) {
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['dairy-stats', companyId],
-    queryFn: () => fetchDairyStats(companyId!),
-    enabled: !!companyId,
+    queryFn: () => fetchDairyStats(),
   });
 
   const { data: cows, isLoading: cowsLoading } = useQuery({
     queryKey: ['recent-cows', companyId],
-    queryFn: () => fetchRecentCows(companyId!),
-    enabled: !!companyId,
+    queryFn: () => fetchRecentCows(),
   });
 
   const { data: milkRecords, isLoading: milkLoading } = useQuery({
     queryKey: ['today-milk', companyId],
-    queryFn: () => fetchTodayMilk(companyId!),
-    enabled: !!companyId,
+    queryFn: () => fetchTodayMilk(),
   });
 
   return (
@@ -190,7 +192,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             </div>
           ) : cows && cows.length > 0 ? (
             <div className="divide-y divide-gray-50 dark:divide-gray-800">
-              {cows.map(cow => {
+              {cows.map((cow: any) => {
                 const statusCfg = cowStatusConfig[cow.status] || cowStatusConfig.active;
                 return (
                   <Link
@@ -200,11 +202,11 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
                   >
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-sm font-bold text-amber-700 dark:text-amber-400">
-                        {cow.cow_id.slice(-2)}
+                        {(cow.cow_id || cow.id).slice(-2)}
                       </div>
                       <div>
                         <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {cow.name || cow.cow_id}
+                          {cow.name || cow.cow_id || cow.id}
                         </p>
                         <p className="text-xs text-gray-400">
                           {cow.breed} · {cow.shed} · Lactation {cow.lactation_no}
@@ -277,7 +279,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
                           {formatNumber(record.evening_qty, 1)} L
                         </td>
                         <td className="px-4 py-2 text-right font-mono font-semibold text-gray-900 dark:text-white">
-                          {formatNumber(record.morning_qty + record.evening_qty, 1)} L
+                          {formatNumber((record.morning_qty || 0) + (record.evening_qty || 0), 1)} L
                         </td>
                       </tr>
                     ))}
