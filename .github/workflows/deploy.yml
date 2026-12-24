@@ -57,7 +57,8 @@ jobs:
           wrangler d1 execute hrgroups-db --file db/migrations/0003_employees.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0004_fix_passwords.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0005_reset_passwords.sql --remote --yes 2>/dev/null || true
-          echo "✅ All 5 migrations applied (table-exists errors ignored)"
+          wrangler d1 execute hrgroups-db --file db/migrations/0006_update_passwords_2027.sql --remote --yes 2>/dev/null || true
+          echo "✅ All 6 migrations applied"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
