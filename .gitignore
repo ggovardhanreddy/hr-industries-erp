@@ -18,6 +18,9 @@ out/
 # Supabase
 .supabase/
 
+# Cloudflare / Wrangler
+.wrangler/
+
 # Flutter
 apps/mobile/.dart_tool/
 apps/mobile/build/
