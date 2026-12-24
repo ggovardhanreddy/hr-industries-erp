@@ -41,15 +41,18 @@ export default async function AppLayout({
 
   return (
     <QueryProvider>
-      {/* Demo banner sits above everything — only rendered when NEXT_PUBLIC_DEMO_MODE=true */}
-      {IS_DEMO && <DemoBanner />}
-      <div className="flex flex-1 min-h-0 bg-gray-50 dark:bg-gray-950 overflow-hidden">
-        <AppSidebar partner={partner} />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <AppHeader partner={partner} />
-          <main className="flex-1 overflow-y-auto">
-            {children}
-          </main>
+      {/* Outer shell takes exactly 100vh; banner shrinks space for the app grid */}
+      <div className="flex flex-col h-screen overflow-hidden">
+        {/* Demo banner sits above everything — only rendered when NEXT_PUBLIC_DEMO_MODE=true */}
+        {IS_DEMO && <DemoBanner />}
+        <div className="flex flex-1 min-h-0 bg-gray-50 dark:bg-gray-950 overflow-hidden">
+          <AppSidebar partner={partner} />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <AppHeader partner={partner} />
+            <main className="flex-1 overflow-y-auto">
+              {children}
+            </main>
+          </div>
         </div>
       </div>
     </QueryProvider>
