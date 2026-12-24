@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import { IS_DEMO, DEMO_TOKEN, DEMO_USER } from '@/lib/demo';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev';
 
@@ -33,6 +34,8 @@ export function decodeJwtPayload(token: string): Record<string, unknown> | null 
 }
 
 export async function getToken(): Promise<string | undefined> {
+  // Demo mode: always use the shared demo token
+  if (IS_DEMO) return DEMO_TOKEN;
   try {
     const headerStore = await headers();
     // 1. Try the x-auth-token header injected by middleware
@@ -68,6 +71,8 @@ export async function serverApi<T>(path: string, options: RequestInit = {}): Pro
  * The middleware already verified the signature, so payload data is trustworthy.
  */
 export async function getServerUser() {
+  // Demo mode: return the fixed demo user without touching any cookie/JWT
+  if (IS_DEMO) return DEMO_USER;
   try {
     const token = await getToken();
     if (!token) return null;

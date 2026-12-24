@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getServerUser } from '@/lib/api/server';
+import { IS_DEMO } from '@/lib/demo';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { QueryProvider } from '@/components/shared/QueryProvider';
+import { DemoBanner } from '@/components/shared/DemoBanner';
 import type { Partner, PartnerRole, PartnerStatus } from '@hr-industries/types';
 
 export const runtime = 'edge';
@@ -15,9 +17,12 @@ export default async function AppLayout({
   const user = await getServerUser();
 
   if (!user) {
-    // Redirect through the clear-session route handler which deletes the cookie
-    // before sending back to login — avoids the middleware redirect loop
-    redirect('/api/clear-session');
+    if (IS_DEMO) {
+      // Should never happen in demo mode — getServerUser() always returns DEMO_USER
+      // but guard just in case
+    } else {
+      redirect('/api/clear-session');
+    }
   }
 
   const partner: Partner = {
@@ -36,7 +41,9 @@ export default async function AppLayout({
 
   return (
     <QueryProvider>
-      <div className="flex h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden">
+      {/* Demo banner sits above everything — only rendered when NEXT_PUBLIC_DEMO_MODE=true */}
+      {IS_DEMO && <DemoBanner />}
+      <div className="flex flex-1 min-h-0 bg-gray-50 dark:bg-gray-950 overflow-hidden">
         <AppSidebar partner={partner} />
         <div className="flex flex-col flex-1 overflow-hidden">
           <AppHeader partner={partner} />

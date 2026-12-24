@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
 /** Decode JWT payload and check if it's expired — no secret needed */
 function isTokenAlive(token: string): boolean {
   try {
@@ -28,6 +30,15 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/favicon') ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
   ) {
+    return NextResponse.next();
+  }
+
+  // ── Demo mode: bypass all auth checks ────────────────────────────────────────
+  if (IS_DEMO) {
+    // If someone lands on /auth/login in demo mode, send them straight to dashboard
+    if (pathname.startsWith('/auth')) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
     return NextResponse.next();
   }
 

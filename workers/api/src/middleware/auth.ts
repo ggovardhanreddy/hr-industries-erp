@@ -5,7 +5,6 @@ import { type Env, type UserContext } from '../lib/db';
 
 export async function authMiddleware(c: Context<Env>, next: Next) {
   try {
-    const jwtSecret = c.env.JWT_SECRET;
     let token: string | undefined;
 
     // 1. Try Authorization: Bearer <token>
@@ -23,7 +22,22 @@ export async function authMiddleware(c: Context<Env>, next: Next) {
       return c.json({ success: false, error: 'Unauthorized: no token provided' }, 401);
     }
 
-    const payload = await verifyJWT(token, jwtSecret);
+    // ── Demo mode: accept the shared read-only demo token ──────────────────────
+    if (c.env.DEMO_MODE === 'true' && token === c.env.DEMO_TOKEN) {
+      const demoUser: UserContext = {
+        id: 'demo-user',
+        email: 'demo@hrgroups.com',
+        role: 'demo',               // role 'demo' triggers the write-block guard
+        company_id: 'comp-hrind-001',
+        partner_id: null,
+      };
+      c.set('user', demoUser);
+      await next();
+      return;
+    }
+
+    // ── Normal JWT path ────────────────────────────────────────────────────────
+    const payload = await verifyJWT(token, c.env.JWT_SECRET);
     if (!payload) {
       return c.json({ success: false, error: 'Unauthorized: invalid or expired token' }, 401);
     }

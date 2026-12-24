@@ -61,6 +61,24 @@ app.notFound((c) => {
   return c.json({ success: false, error: `Route not found: ${c.req.method} ${c.req.path}` }, 404);
 });
 
+// ── Demo mode: block ALL write operations (POST/PATCH/PUT/DELETE) ─────────────
+// This runs after authMiddleware has set c.get('user'). Routes that use
+// authMiddleware will have role='demo' for demo token requests.
+app.use('/api/v1/*', async (c, next) => {
+  const user = c.get('user');
+  if (user?.role === 'demo' && c.req.method !== 'GET' && c.req.method !== 'OPTIONS') {
+    return c.json(
+      {
+        success: false,
+        error: '🔒 Demo Mode — write operations are disabled. Sign in to make changes.',
+        demo: true,
+      },
+      403,
+    );
+  }
+  await next();
+});
+
 // ── Health check (no auth) ────────────────────────────────────────────────────
 app.get('/api/health', (c) => {
   return c.json({
