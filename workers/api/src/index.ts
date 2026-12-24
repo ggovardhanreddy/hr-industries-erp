@@ -1,0 +1,80 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { type Env } from './lib/db';
+
+// Route imports
+import authRoutes from './routes/auth';
+import dashboardRoutes from './routes/dashboard';
+import dairyRoutes from './routes/dairy';
+import poultryRoutes from './routes/poultry';
+import paperRoutes from './routes/paper';
+import financeRoutes from './routes/finance';
+import inventoryRoutes from './routes/inventory';
+import tasksRoutes from './routes/tasks';
+import documentsRoutes from './routes/documents';
+import partnersRoutes from './routes/partners';
+
+const app = new Hono<Env>();
+
+// ── Global CORS ───────────────────────────────────────────────────────────────
+app.use(
+  '*',
+  cors({
+    origin: (origin) => {
+      const allowed = [
+        'https://hrgroups.reddivaripalli.com',
+        'http://localhost:3000',
+        'http://localhost:3001',
+      ];
+      if (!origin || allowed.includes(origin)) return origin ?? '*';
+      return null;
+    },
+    allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    exposeHeaders: ['X-Request-Id'],
+    credentials: true,
+    maxAge: 86400,
+  }),
+);
+
+// ── Global error handler ──────────────────────────────────────────────────────
+app.onError((err, c) => {
+  console.error('Unhandled error:', err);
+  return c.json(
+    {
+      success: false,
+      error: err.message || 'Internal server error',
+    },
+    500,
+  );
+});
+
+// ── 404 handler ───────────────────────────────────────────────────────────────
+app.notFound((c) => {
+  return c.json({ success: false, error: `Route not found: ${c.req.method} ${c.req.path}` }, 404);
+});
+
+// ── Health check (no auth) ────────────────────────────────────────────────────
+app.get('/api/health', (c) => {
+  return c.json({
+    success: true,
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    service: 'hrgroups-api',
+    version: '1.0.0',
+  });
+});
+
+// ── API v1 Routes ─────────────────────────────────────────────────────────────
+app.route('/api/v1/auth', authRoutes);
+app.route('/api/v1/dashboard', dashboardRoutes);
+app.route('/api/v1/dairy', dairyRoutes);
+app.route('/api/v1/poultry', poultryRoutes);
+app.route('/api/v1/paper', paperRoutes);
+app.route('/api/v1/finance', financeRoutes);
+app.route('/api/v1/inventory', inventoryRoutes);
+app.route('/api/v1/tasks', tasksRoutes);
+app.route('/api/v1/documents', documentsRoutes);
+app.route('/api/v1/partners', partnersRoutes);
+
+export default app;

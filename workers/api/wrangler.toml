@@ -1,0 +1,28 @@
+name = "hrgroups-api"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SITE_URL = "https://hrgroups.reddivaripalli.com"
+# JWT_SECRET is set as a Worker secret (not a plain var)
+
+workers_dev = true
+
+# Uncomment once reddivaripalli.com is added to this Cloudflare account:
+# [[routes]]
+# pattern = "hrgroups.reddivaripalli.com/api/*"
+# zone_name = "reddivaripalli.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hrgroups-db"
+database_id = "d056876a-733b-41df-83e8-eec0058c79bd"
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "hrgroups-storage"
+
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "1e2c864bd20c4df8a68d4c400f242e92"

@@ -1,0 +1,8 @@
+name = "hrgroups-db-migrations"
+main = "noop.js"
+compatibility_date = "2024-09-23"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hrgroups-db"
+database_id = "d056876a-733b-41df-83e8-eec0058c79bd"
