@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { getServerUser } from '@/lib/api/server';
-
-export const runtime = 'edge';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { QueryProvider } from '@/components/shared/QueryProvider';
 import type { Partner, PartnerRole, PartnerStatus } from '@hr-industries/types';
+
+export const runtime = 'edge';
 
 export default async function AppLayout({
   children,
@@ -15,18 +16,21 @@ export default async function AppLayout({
   const user = await getServerUser();
 
   if (!user) {
+    // Clear any stale/invalid token so middleware doesn't loop
+    const cookieStore = await cookies();
+    cookieStore.delete('hrg_session');
     redirect('/auth/login');
   }
 
   // Build a Partner-compatible object from the API user
   const partner: Partner = {
-    id: user.partner_id ?? user.id,
-    company_id: user.company_id,
-    user_id: user.id,
-    name: user.full_name ?? user.email,
-    email: user.email,
-    role: (user.role as PartnerRole) ?? 'partner',
-    permissions: (user.permissions as string[]) ?? [],
+    id: user!.partner_id ?? user!.id,
+    company_id: user!.company_id,
+    user_id: user!.id,
+    name: user!.full_name ?? user!.email,
+    email: user!.email,
+    role: (user!.role as PartnerRole) ?? 'partner',
+    permissions: (user!.permissions as string[]) ?? [],
     capital_share: 0,
     status: 'active' as PartnerStatus,
     created_at: '',

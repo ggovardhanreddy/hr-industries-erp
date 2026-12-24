@@ -1,0 +1,18 @@
+{
+  "runtime": "edge",
+  "name": "middleware",
+  "deploymentTarget": "v8-worker",
+  "entrypoint": "index.js",
+  "assets": [],
+  "framework": {
+    "slug": "nextjs",
+    "version": "14.2.21"
+  },
+  "environment": {
+    "__NEXT_BUILD_ID": "1Mr0ba84A1FzFh9oI51I_",
+    "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "hZVM+fY5N4ZSKDhG41KIkG8Vuo8vSbtl2aVDiuMQIFo=",
+    "__NEXT_PREVIEW_MODE_ID": "6bba8bd88f4dd614390d336c3e33a390",
+    "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "f800aa8ad29ffef82e3410940109bc7c8e1cc671dbaf73ad9cd7dc650494a07b",
+    "__NEXT_PREVIEW_MODE_SIGNING_KEY": "4839f9b6a39b1579cf28c245dc057b93299763accc376b26f8c899aa2c9962fc"
+  }
+}

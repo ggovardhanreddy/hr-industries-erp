@@ -1,17 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+/** Decode JWT payload and check if it's expired — no secret needed */
+function isTokenAlive(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    // Base64url → Base64 → JSON
+    const payload = JSON.parse(
+      atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))
+    ) as { exp?: number };
+    if (!payload.exp) return false;
+    // Allow 10s clock skew
+    return Date.now() / 1000 < payload.exp - 10;
+  } catch {
+    return false;
+  }
+}
+
+/** JWT cookie auth guard — replaces Supabase middleware */
 export async function updateSession(request: NextRequest) {
-  const token = request.cookies.get('hrg_session')?.value;
-  const isAuthRoute = request.nextUrl.pathname.startsWith('/auth');
-  const isPublic = request.nextUrl.pathname === '/' || request.nextUrl.pathname.startsWith('/_next');
+  const { pathname } = request.nextUrl;
+  const rawToken = request.cookies.get('hrg_session')?.value;
 
-  if (isPublic) return NextResponse.next();
+  // Skip static assets immediately
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/favicon') ||
+    /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
+  ) {
+    return NextResponse.next();
+  }
 
-  if (!token && !isAuthRoute) {
+  const isAuthRoute = pathname.startsWith('/auth');
+
+  // Check if the token is actually valid (not just present)
+  const hasValidToken = !!rawToken && isTokenAlive(rawToken);
+
+  // Token exists but is expired/malformed → clear it and redirect to login
+  if (rawToken && !hasValidToken) {
+    const response = NextResponse.redirect(new URL('/auth/login', request.url));
+    response.cookies.delete('hrg_session');
+    return response;
+  }
+
+  // No valid token and not on an auth page → redirect to login
+  if (!hasValidToken && !isAuthRoute) {
     return NextResponse.redirect(new URL('/auth/login', request.url));
   }
 
-  if (token && isAuthRoute) {
+  // Valid token on an auth page → redirect to dashboard
+  if (hasValidToken && isAuthRoute) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 

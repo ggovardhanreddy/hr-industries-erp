@@ -33,24 +33,35 @@ export default function LoginPage() {
     setIsLoading(true);
     setAuthError(null);
 
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email, password: data.password }),
-        credentials: 'include',
+    // Clear any stale cookie first to prevent redirect loops
+    document.cookie = 'hrg_session=; path=/; max-age=0; SameSite=Lax';
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: data.email, password: data.password }),
+          credentials: 'include',
+        }
+      );
+      const result = await response.json() as { success: boolean; token?: string; error?: string };
+
+      if (!result.success || !result.token) {
+        setAuthError(result.error || 'Invalid email or password');
+        return;
       }
-    );
-    const result = await response.json();
-    if (!result.success) {
-      setAuthError(result.error || 'Invalid email or password');
+
+      // Store token in cookie (not HttpOnly so the middleware can read it client-side)
+      document.cookie = `hrg_session=${encodeURIComponent(result.token)}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
+      router.push('/dashboard');
+      router.refresh();
+    } catch {
+      setAuthError('Unable to connect. Please check your connection and try again.');
+    } finally {
       setIsLoading(false);
-      return;
     }
-    // Store token in cookie
-    document.cookie = `hrg_session=${result.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax`;
-    router.push('/dashboard');
   };
 
   return (
