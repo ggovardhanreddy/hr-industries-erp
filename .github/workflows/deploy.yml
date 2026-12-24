@@ -88,6 +88,9 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
+          # ── Demo mode (set both to "false" to restore mandatory login) ──────
+          NEXT_PUBLIC_DEMO_MODE: "true"
+          NEXT_PUBLIC_DEMO_TOKEN: "hrg-demo-ro-k9x2m5p8-2026"
 
       - name: Install wrangler for deploy
         run: npm install -g wrangler

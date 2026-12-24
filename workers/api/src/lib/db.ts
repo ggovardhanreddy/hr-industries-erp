@@ -49,6 +49,10 @@ export type Env = {
     SESSIONS: KVNamespace;
     JWT_SECRET: string;
     SITE_URL: string;
+    /** Demo mode — set "true" to enable public read-only access */
+    DEMO_MODE: string;
+    /** Shared token used by the web app when DEMO_MODE is "true" */
+    DEMO_TOKEN: string;
   };
   Variables: {
     user: UserContext;
