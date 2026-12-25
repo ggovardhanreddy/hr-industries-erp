@@ -15,6 +15,12 @@ import documentsRoutes from './routes/documents';
 import partnersRoutes from './routes/partners';
 import employeesRoutes from './routes/employees';
 import activitiesRoutes from './routes/activities';
+// Dairy extension modules (migration 0007)
+import calvesRoutes from './routes/calves';
+import medicinesRoutes from './routes/medicines';
+import feedRoutes from './routes/feed';
+import cleaningRoutes from './routes/cleaning';
+import dungRoutes from './routes/dung';
 
 const app = new Hono<Env>();
 
@@ -86,5 +92,11 @@ app.route('/api/v1/documents', documentsRoutes);
 app.route('/api/v1/partners', partnersRoutes);
 app.route('/api/v1/employees', employeesRoutes);
 app.route('/api/v1/activities', activitiesRoutes);
+// Dairy extension modules (migration 0007)
+app.route('/api/v1/dairy/calves', calvesRoutes);
+app.route('/api/v1/medicines', medicinesRoutes);
+app.route('/api/v1/feed', feedRoutes);
+app.route('/api/v1/cleaning', cleaningRoutes);
+app.route('/api/v1/dung', dungRoutes);
 
 export default app;

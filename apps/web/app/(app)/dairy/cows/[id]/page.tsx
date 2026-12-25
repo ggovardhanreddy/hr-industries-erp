@@ -11,7 +11,14 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Cow ${id} – HR Dairy` };
+  try {
+    const data = await serverApi<any>(`/api/v1/dairy/cows/${id}`);
+    const cow = (data as any)?.data ?? data;
+    const name = cow?.name || cow?.cow_id || id;
+    return { title: `${name} | HR Farms` };
+  } catch {
+    return { title: `Cow ${id} | HR Farms` };
+  }
 }
 
 export default async function CowDetailPage({ params }: PageProps) {
@@ -20,12 +27,13 @@ export default async function CowDetailPage({ params }: PageProps) {
 
   const { id } = await params;
 
-  // Fetch all data in parallel
-  const [cowResult, milkResult, healthResult, breedingResult] = await Promise.allSettled([
+  // Fetch all data in parallel (calves included)
+  const [cowResult, milkResult, healthResult, breedingResult, calvesResult] = await Promise.allSettled([
     serverApi<any>(`/api/v1/dairy/cows/${id}`),
     serverApi<any>(`/api/v1/dairy/cows/${id}/milk`),
     serverApi<any>(`/api/v1/dairy/cows/${id}/health`),
     serverApi<any>(`/api/v1/dairy/cows/${id}/breeding`),
+    serverApi<any>(`/api/v1/dairy/calves?mother_id=${id}`),
   ]);
 
   if (cowResult.status === 'rejected') {
@@ -50,6 +58,11 @@ export default async function CowDetailPage({ params }: PageProps) {
     ? breedingData
     : (breedingData as any)?.data ?? [];
 
+  const calvesData = calvesResult.status === 'fulfilled' ? calvesResult.value : null;
+  const initialCalves = Array.isArray(calvesData)
+    ? calvesData
+    : (calvesData as any)?.data ?? [];
+
   return (
     <CowDetailClient
       cowId={id}
@@ -57,6 +70,7 @@ export default async function CowDetailPage({ params }: PageProps) {
       initialMilk={milkRecords}
       initialHealth={healthRecords}
       initialBreeding={breedingRecords}
+      initialCalves={initialCalves}
     />
   );
 }

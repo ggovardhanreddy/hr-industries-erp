@@ -129,16 +129,91 @@ dairy.post('/cows', async (c) => {
   }
 });
 
+// GET /cows/:id/qr — return QR code deep-link URL for a cow
+dairy.get('/cows/:id/qr', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const id = c.req.param('id');
+    const cow = await db
+      .prepare(`SELECT id FROM cows WHERE id = ? AND company_id = ? AND deleted_at IS NULL`)
+      .bind(id, user.company_id)
+      .first<{ id: string }>();
+    if (!cow) return c.json({ success: false, error: 'Cow not found' }, 404);
+    return c.json({
+      success: true,
+      data: { qr_data: `https://hrgroups.pages.dev/dairy/cows/${id}` },
+    });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to generate QR' }, 500);
+  }
+});
+
 dairy.get('/cows/:id', async (c) => {
   try {
     const user = c.get('user');
     const db = c.env.DB;
+    const cowId = c.req.param('id');
+    const dateStr = today();
+
     const row = await db
       .prepare(`SELECT * FROM cows WHERE id = ? AND company_id = ? AND deleted_at IS NULL`)
-      .bind(c.req.param('id'), user.company_id)
-      .first();
+      .bind(cowId, user.company_id)
+      .first<Record<string, unknown>>();
     if (!row) return c.json({ success: false, error: 'Cow not found' }, 404);
-    return c.json({ success: true, data: row });
+
+    // Fetch extended stats in a single atomic batch
+    const [milkToday, activePrescriptions, nextMed, calfCount] = await c.env.DB.batch<
+      Record<string, unknown>
+    >([
+      c.env.DB
+        .prepare(
+          `SELECT COALESCE(SUM(morning_qty + evening_qty), 0) AS total_today
+           FROM milk_records
+           WHERE company_id = ? AND cow_id = ? AND collection_date = ?`,
+        )
+        .bind(user.company_id, cowId, dateStr),
+      c.env.DB
+        .prepare(
+          `SELECT COUNT(*) AS count
+           FROM prescriptions
+           WHERE company_id = ? AND entity_type = 'cow' AND entity_id = ?
+             AND status = 'active'`,
+        )
+        .bind(user.company_id, cowId),
+      c.env.DB
+        .prepare(
+          `SELECT pi.id, pi.dose_amount, pi.dose_unit, pi.frequency,
+                  pi.doses_given, pi.total_doses, pi.start_date, mi.name AS medicine_name
+           FROM prescription_items pi
+           JOIN prescriptions p ON p.id = pi.prescription_id
+           LEFT JOIN medicine_items mi ON mi.id = pi.medicine_id
+           WHERE p.company_id = ? AND p.entity_type = 'cow' AND p.entity_id = ?
+             AND p.status = 'active'
+             AND (pi.total_doses IS NULL OR pi.doses_given < pi.total_doses)
+           ORDER BY pi.start_date ASC
+           LIMIT 1`,
+        )
+        .bind(user.company_id, cowId),
+      c.env.DB
+        .prepare(
+          `SELECT COUNT(*) AS count
+           FROM calves
+           WHERE company_id = ? AND mother_id = ? AND deleted_at IS NULL`,
+        )
+        .bind(user.company_id, cowId),
+    ]);
+
+    return c.json({
+      success: true,
+      data: {
+        ...row,
+        today_milk: (milkToday.results[0]?.total_today as number) ?? 0,
+        active_prescription_count: (activePrescriptions.results[0]?.count as number) ?? 0,
+        next_medicine_due: nextMed.results[0] ?? null,
+        calf_count: (calfCount.results[0]?.count as number) ?? 0,
+      },
+    });
   } catch (err) {
     return c.json({ success: false, error: 'Failed to fetch cow' }, 500);
   }

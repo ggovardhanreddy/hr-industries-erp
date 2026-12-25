@@ -6,11 +6,12 @@ import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
   Milk, PlusCircle, AlertTriangle,
-  ChevronRight,
+  ChevronRight, Baby,
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import { AddCowModal } from './AddCowModal';
 import { RecordMilkModal } from './RecordMilkModal';
+import { AddCalfModal } from './AddCalfModal';
 
 interface DairyDashboardProps {
   companyId?: string;
@@ -49,6 +50,16 @@ async function fetchRecentCows() {
   }
 }
 
+async function fetchRecentCalves() {
+  try {
+    const data = await api.get<any>('/api/v1/dairy/calves');
+    const calves = Array.isArray(data) ? data : (data as any)?.data || [];
+    return calves.slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
 async function fetchTodayMilk() {
   try {
     const data = await api.get<any>('/api/v1/dairy/milk/today');
@@ -68,9 +79,20 @@ const cowStatusConfig: Record<string, { label: string; className: string }> = {
   dead:      { label: 'Dead',      className: 'bg-red-100 text-red-700' },
 };
 
+function calcAge(dateStr?: string): string {
+  if (!dateStr) return '—';
+  const birth = new Date(dateStr);
+  const now = new Date();
+  const months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
+  if (months < 1) return 'Newborn';
+  if (months < 24) return `${months} mo`;
+  return `${Math.floor(months / 12)} yr`;
+}
+
 export function DairyDashboard({ companyId }: DairyDashboardProps) {
   const queryClient = useQueryClient();
   const [showAddCow, setShowAddCow] = useState(false);
+  const [showAddCalf, setShowAddCalf] = useState(false);
   const [recordMilkCow, setRecordMilkCow] = useState<{ id: string; name: string } | null>(null);
 
   const { data: stats, isLoading: statsLoading } = useQuery({
@@ -86,6 +108,11 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
   const { data: milkRecords, isLoading: milkLoading } = useQuery({
     queryKey: ['today-milk', companyId],
     queryFn: () => fetchTodayMilk(),
+  });
+
+  const { data: recentCalves, isLoading: calvesLoading } = useQuery({
+    queryKey: ['recent-calves', companyId],
+    queryFn: () => fetchRecentCalves(),
   });
 
   return (
@@ -111,9 +138,16 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             <PlusCircle className="w-4 h-4" />
             Add Cow
           </button>
+          <button
+            onClick={() => setShowAddCalf(true)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            <Baby className="w-4 h-4" />
+            Add Calf
+          </button>
           <Link
             href="/dairy/milk/new"
-            className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
           >
             <Milk className="w-4 h-4" />
             Record Milk
