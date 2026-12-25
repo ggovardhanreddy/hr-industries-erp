@@ -9,13 +9,14 @@ import {
   Baby, Pill, Utensils, ClipboardList, Droplets,
   DollarSign, FileText, Clock, Upload, Camera,
   AlertTriangle, CheckCircle, RefreshCw, QrCode,
-  TrendingUp, TrendingDown, Minus, MessageSquare,
+  TrendingUp, TrendingDown, Minus, MessageSquare, Activity,
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, formatNumber } from '@/lib/utils';
 import { RecordMilkModal } from './RecordMilkModal';
 import { AddHealthRecordModal } from './AddHealthRecordModal';
 import { AddCalfModal } from './AddCalfModal';
 import { RecordObservationModal } from '../health/RecordObservationModal';
+import { ConfirmDoseModal } from '../health/ConfirmDoseModal';
 import { CowJournal } from './CowJournal';
 import { EarTagHistory } from './EarTagHistory';
 
@@ -259,6 +260,7 @@ export function CowDetailClient({
   const [showMilkModal, setShowMilkModal] = useState(false);
   const [showHealthModal, setShowHealthModal] = useState(false);
   const [showObsModal, setShowObsModal] = useState(false);
+  const [confirmDose, setConfirmDose] = useState<any>(null);
   const [showCalfModal, setShowCalfModal] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -289,7 +291,7 @@ export function CowDetailClient({
   });
 
   // ── Symptom observations ──
-  const { data: observations = [] } = useQuery({
+  const { data: observations = [], refetch: refetchObservations } = useQuery({
     queryKey: ['observations', cowId],
     queryFn: () => apiCall<any>(`/api/v1/health/observations?entity_type=cow&entity_id=${cowId}`).then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
   });
@@ -336,6 +338,19 @@ export function CowDetailClient({
     queryFn: () => apiCall<any>(`/api/v1/cleaning/logs?entity_id=${cowId}`).then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
     enabled: activeTab === 'cleaning',
   });
+
+  // ── Medicine schedules & today's pending doses ──
+  const { data: schedulesData = [], isLoading: schedulesLoading } = useQuery({
+    queryKey: ['schedules', cowId],
+    queryFn: () => apiCall<any>(`/api/v1/schedules?entity_type=cow&entity_id=${cowId}&status=active`).then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
+    enabled: activeTab === 'medicines',
+  });
+  const { data: dueDosesAll = [] } = useQuery({
+    queryKey: ['doses-due', cowId],
+    queryFn: () => apiCall<any>(`/api/v1/schedules/doses/due`).then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
+    enabled: activeTab === 'medicines',
+  });
+  const dueToday = (dueDosesAll as any[]).filter((d: any) => d.entity_type === 'cow' && d.entity_id === cowId);
 
   // ── Photo upload ──
   const photoMutation = useMutation({
@@ -1387,17 +1402,6 @@ export function CowDetailClient({
             setShowCalfModal(false);
             refetchCalves();
             qc.invalidateQueries({ queryKey: ['cow', cowId] });
-          }}
-        />
-      )}
-      {showObsModal && (
-        <RecordObservationModal
-          cowId={cowId}
-          cowName={cowDisplayName}
-          entityType="cow"
-          onClose={() => {
-            setShowObsModal(false);
-            refetchObservations();
           }}
         />
       )}

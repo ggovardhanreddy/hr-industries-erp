@@ -125,11 +125,11 @@ export function PurchasingView() {
             </Table>)}
         </Card>)}
 
-      {modal?.kind === 'supplier' && <SupplierModal onClose={() => setModal(null)} onSave={(b) => call(() => api.post('/api/v1/purchasing/suppliers', b))} error={error} />}
-      {modal?.kind === 'request' && <RequestModal seed={modal.data} onClose={() => setModal(null)} onSave={(b) => call(() => api.post('/api/v1/purchasing/requests', b))} error={error} />}
-      {modal?.kind === 'quotation' && <QuotationModal suppliers={suppliers} onClose={() => setModal(null)} onSave={(b) => call(() => api.post('/api/v1/purchasing/quotations', b))} error={error} />}
-      {modal?.kind === 'order' && <OrderModal suppliers={suppliers} seed={modal.data} onClose={() => setModal(null)} onSave={(b) => call(() => api.post('/api/v1/purchasing/orders', b))} error={error} />}
-      {modal?.kind === 'receive' && <ReceiveModal order={modal.data} onClose={() => setModal(null)} onSave={(b) => call(() => api.post(`/api/v1/purchasing/orders/${modal.data.id}/receive`, b))} error={error} />}
+      {modal?.kind === 'supplier' && <SupplierModal onClose={() => setModal(null)} onSave={(b: any) => call(() => api.post('/api/v1/purchasing/suppliers', b))} error={error} />}
+      {modal?.kind === 'request' && <RequestModal seed={modal.data} onClose={() => setModal(null)} onSave={(b: any) => call(() => api.post('/api/v1/purchasing/requests', b))} error={error} />}
+      {modal?.kind === 'quotation' && <QuotationModal suppliers={suppliers} onClose={() => setModal(null)} onSave={(b: any) => call(() => api.post('/api/v1/purchasing/quotations', b))} error={error} />}
+      {modal?.kind === 'order' && <OrderModal suppliers={suppliers} seed={modal.data} onClose={() => setModal(null)} onSave={(b: any) => call(() => api.post('/api/v1/purchasing/orders', b))} error={error} />}
+      {modal?.kind === 'receive' && <ReceiveModal order={modal.data} onClose={() => setModal(null)} onSave={(b: any) => call(() => api.post(`/api/v1/purchasing/orders/${modal.data.id}/receive`, b))} error={error} />}
     </div>
   );
 }
@@ -219,7 +219,7 @@ function ReceiveModal({ order, onClose, onSave, error }: any) {
   const { data } = useQuery({ queryKey: ['po', order.id], queryFn: () => api.get<any>(`/api/v1/purchasing/orders/${order.id}`) });
   const lines: any[] = data?.data?.lines ?? [];
   const [vals, setVals] = useState<Record<string, { qty: string; batch: string; expiry: string }>>({});
-  const set = (id: string, k: 'qty' | 'batch' | 'expiry', v: string) => setVals((s) => ({ ...s, [id]: { qty: '', batch: '', expiry: '', ...s[id], [k]: v } }));
+  const set = (id: string, k: 'qty' | 'batch' | 'expiry', v: string) => setVals((s) => ({ ...s, [id]: { ...{ qty: '', batch: '', expiry: '' }, ...s[id], [k]: v } }));
   return (
     <Modal title={`Receive goods — ${order.po_number}`} onClose={onClose}>
       <div className="space-y-4">
