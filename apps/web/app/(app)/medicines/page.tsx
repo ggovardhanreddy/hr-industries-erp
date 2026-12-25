@@ -1,8 +1,7 @@
 export const runtime = 'edge';
 
-import { serverApi } from '@/lib/api/server';
+import { serverApi, getServerUser } from '@/lib/api/server';
 import { redirect } from 'next/navigation';
-import { getServerUser } from '@/lib/api/server';
 import type { Metadata } from 'next';
 import { MedicinesView } from '@/components/medicines/MedicinesView';
 

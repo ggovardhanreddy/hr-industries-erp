@@ -27,7 +27,6 @@ export default async function CowDetailPage({ params }: PageProps) {
 
   const { id } = await params;
 
-  // Fetch all data in parallel (calves included)
   const [cowResult, milkResult, healthResult, breedingResult, calvesResult] = await Promise.allSettled([
     serverApi<any>(`/api/v1/dairy/cows/${id}`),
     serverApi<any>(`/api/v1/dairy/cows/${id}/milk`),
@@ -36,32 +35,22 @@ export default async function CowDetailPage({ params }: PageProps) {
     serverApi<any>(`/api/v1/dairy/calves?mother_id=${id}`),
   ]);
 
-  if (cowResult.status === 'rejected') {
-    notFound();
-  }
+  if (cowResult.status === 'rejected') notFound();
 
   const cowData = cowResult.value;
   const cow = (cowData as any)?.data ?? cowData;
 
   const milkData = milkResult.status === 'fulfilled' ? milkResult.value : null;
-  const milkRecords = Array.isArray(milkData)
-    ? milkData
-    : (milkData as any)?.data ?? [];
+  const milkRecords = Array.isArray(milkData) ? milkData : (milkData as any)?.data ?? [];
 
   const healthData = healthResult.status === 'fulfilled' ? healthResult.value : null;
-  const healthRecords = Array.isArray(healthData)
-    ? healthData
-    : (healthData as any)?.data ?? [];
+  const healthRecords = Array.isArray(healthData) ? healthData : (healthData as any)?.data ?? [];
 
   const breedingData = breedingResult.status === 'fulfilled' ? breedingResult.value : null;
-  const breedingRecords = Array.isArray(breedingData)
-    ? breedingData
-    : (breedingData as any)?.data ?? [];
+  const breedingRecords = Array.isArray(breedingData) ? breedingData : (breedingData as any)?.data ?? [];
 
   const calvesData = calvesResult.status === 'fulfilled' ? calvesResult.value : null;
-  const initialCalves = Array.isArray(calvesData)
-    ? calvesData
-    : (calvesData as any)?.data ?? [];
+  const initialCalves = Array.isArray(calvesData) ? calvesData : (calvesData as any)?.data ?? [];
 
   return (
     <CowDetailClient

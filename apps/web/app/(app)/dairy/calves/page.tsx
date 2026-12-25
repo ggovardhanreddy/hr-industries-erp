@@ -15,9 +15,7 @@ export default async function CalvesPage() {
   try {
     const data = await serverApi<any>('/api/v1/dairy/calves');
     initialCalves = Array.isArray(data) ? data : (data as any)?.data ?? [];
-  } catch {
-    // Will show error client-side
-  }
+  } catch {}
 
   return <CalvesListClient initialCalves={initialCalves} />;
 }

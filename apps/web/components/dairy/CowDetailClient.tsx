@@ -766,6 +766,7 @@ export function CowDetailClient({
 
         {/* ════ HEALTH ════ */}
         {activeTab === 'health' && (
+<<<<<<< HEAD
           <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
             <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
               <h3 className="font-semibold text-gray-900 dark:text-white text-sm flex items-center gap-2">
@@ -817,6 +818,146 @@ export function CowDetailClient({
                 <button onClick={() => setShowHealthModal(true)} className="text-sm text-red-600 hover:underline">Add first record</button>
               </EmptyState>
             )}
+=======
+          <div className="space-y-6">
+            {/* Symptom Observations */}
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
+                <h3 className="font-semibold text-gray-900 dark:text-white text-sm flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-orange-500" />
+                  Symptom Observations
+                </h3>
+                <button
+                  onClick={() => setShowObsModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-orange-600 hover:bg-orange-700 rounded-lg transition-colors"
+                >
+                  <Heart className="w-3.5 h-3.5" />
+                  Record Symptom
+                </button>
+              </div>
+              {observations.length > 0 ? (
+                <div className="divide-y divide-gray-50 dark:divide-gray-800">
+                  {(observations as any[]).map((obs: any) => {
+                    const severityClasses: Record<string, string> = {
+                      mild:     'bg-green-100 text-green-700',
+                      moderate: 'bg-yellow-100 text-yellow-700',
+                      severe:   'bg-orange-100 text-orange-700',
+                      critical: 'bg-red-100 text-red-700 animate-pulse',
+                    };
+                    const sevCls = severityClasses[obs.severity] ?? 'bg-gray-100 text-gray-600';
+                    return (
+                      <div key={obs.id} className={cn(
+                        'p-4 border-l-4',
+                        obs.severity === 'critical' ? 'border-red-500 bg-red-50/40 dark:bg-red-900/10' :
+                        obs.severity === 'severe'   ? 'border-orange-400 bg-orange-50/40 dark:bg-orange-900/10' :
+                        'border-gray-200'
+                      )}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', sevCls)}>
+                                {obs.severity === 'critical' && <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-600 mr-1 animate-pulse align-middle" />}
+                                {obs.severity?.charAt(0).toUpperCase() + obs.severity?.slice(1)}
+                              </span>
+                              {obs.symptom && (
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                                  {obs.symptom.replace(/_/g, ' ')}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{obs.notes || '—'}</p>
+                            <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                              <span>{formatDate(obs.observed_at ?? obs.created_at)}</span>
+                              {obs.temperature_c && <span>🌡️ {obs.temperature_c}°C</span>}
+                              {obs.observed_by && <span>By {obs.observed_by}</span>}
+                            </div>
+                          </div>
+                          {obs.requires_vet && (
+                            <span className="text-xs px-2 py-1 rounded-lg bg-red-100 text-red-700 font-medium flex-shrink-0">Vet Required</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-8 text-center">
+                  <AlertTriangle className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
+                  <p className="text-sm text-gray-400 mb-2">No symptom observations yet</p>
+                  <button onClick={() => setShowObsModal(true)} className="text-sm text-orange-600 hover:underline">Record first observation</button>
+                </div>
+              )}
+            </div>
+
+            {/* Vet Health Records */}
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
+                <h3 className="font-semibold text-gray-900 dark:text-white text-sm flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-red-500" />
+                  Vet Health Records
+                </h3>
+                <button
+                  onClick={() => setShowHealthModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                >
+                  <Heart className="w-3.5 h-3.5" />
+                  Add Record
+                </button>
+              </div>
+              {healthRecords && healthRecords.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-100 dark:border-gray-800 text-xs text-gray-400">
+                        <th className="text-left px-4 py-3">Date</th>
+                        <th className="text-left px-3 py-3">Type</th>
+                        <th className="text-left px-3 py-3">Diagnosis</th>
+                        <th className="text-left px-3 py-3">Vet</th>
+                        <th className="text-right px-4 py-3">Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
+                      {(healthRecords as HealthRecord[]).map((record) => {
+                        const typeCfg = recordTypeConfig[record.record_type] || { label: record.record_type, className: 'bg-gray-100 text-gray-600' };
+                        return (
+                          <tr key={record.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                            <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                              {formatDate(record.record_date)}
+                            </td>
+                            <td className="px-3 py-3">
+                              <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', typeCfg.className)}>
+                                {typeCfg.label}
+                              </span>
+                            </td>
+                            <td className="px-3 py-3 text-gray-700 dark:text-gray-300">
+                              {record.diagnosis || record.symptoms || '—'}
+                            </td>
+                            <td className="px-3 py-3 text-gray-500 dark:text-gray-400">
+                              {record.vet_name || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right text-gray-900 dark:text-white font-mono">
+                              {record.cost ? formatCurrency(record.cost) : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-10 text-center">
+                  <Heart className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
+                  <p className="text-sm text-gray-400 mb-3">No health records yet</p>
+                  <button
+                    onClick={() => setShowHealthModal(true)}
+                    className="text-sm text-red-600 hover:underline"
+                  >
+                    Add first health record
+                  </button>
+                </div>
+              )}
+            </div>
+>>>>>>> feature/public-website
           </div>
         )}
 
