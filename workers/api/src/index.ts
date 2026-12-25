@@ -21,6 +21,7 @@ import medicinesRoutes from './routes/medicines';
 import feedRoutes from './routes/feed';
 import cleaningRoutes from './routes/cleaning';
 import dungRoutes from './routes/dung';
+import closingRoutes from './routes/closing';
 // Health monitoring + medicine schedules + notifications (migration 0008)
 import healthRoutes from './routes/health';
 import schedulesRoutes from './routes/schedules';
@@ -107,6 +108,8 @@ app.route('/api/v1/dung', dungRoutes);
 app.route('/api/v1/health', healthRoutes);
 app.route('/api/v1/schedules', schedulesRoutes);
 app.route('/api/v1/notifications', notificationsRoutes);
+
+app.route('/api/v1/closing', closingRoutes);
 
 export default {
   fetch: app.fetch,
