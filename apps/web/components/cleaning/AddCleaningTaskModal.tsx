@@ -25,7 +25,6 @@ export function AddCleaningTaskModal({ onClose }: { onClose: () => void }) {
     setLoading(true); setError('');
     try {
       await api.post('/api/v1/cleaning/tasks', {
-<<<<<<< HEAD
         title: form.title,
         task_type: form.task_type,
         entity_type: form.entity_type,
@@ -34,12 +33,6 @@ export function AddCleaningTaskModal({ onClose }: { onClose: () => void }) {
         scheduled_time: form.scheduled_time || null,
         assigned_worker: form.assigned_worker || null,
         is_active: form.is_active,
-=======
-        title: form.title, task_type: form.task_type,
-        entity_type: form.entity_type, entity_label: form.entity_label || null,
-        recurrence: form.recurrence, scheduled_time: form.scheduled_time || null,
-        assigned_worker: form.assigned_worker || null, is_active: form.is_active,
->>>>>>> feature/journal-photos-eartag
       });
       onClose();
     } catch (err: any) {
@@ -99,12 +92,8 @@ export function AddCleaningTaskModal({ onClose }: { onClose: () => void }) {
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2" placeholder="Worker name" />
             </div>
             <div className="col-span-2 flex items-center gap-2">
-<<<<<<< HEAD
               <input type="checkbox" id="is_active" checked={form.is_active} onChange={e => set('is_active', e.target.checked)}
                 className="w-4 h-4 rounded" />
-=======
-              <input type="checkbox" id="is_active" checked={form.is_active} onChange={e => set('is_active', e.target.checked)} className="w-4 h-4 rounded" />
->>>>>>> feature/journal-photos-eartag
               <label htmlFor="is_active" className="text-sm text-gray-600">Active (auto-schedule this task)</label>
             </div>
           </div>

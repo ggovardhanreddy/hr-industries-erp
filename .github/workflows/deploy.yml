@@ -64,13 +64,9 @@ jobs:
           wrangler d1 execute hrgroups-db --file db/migrations/0002_seed.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0003_employees.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0007_dairy_core.sql --remote --yes 2>/dev/null || true
-<<<<<<< HEAD
-          echo "✅ Core migrations applied (0001–0003, 0007)"
-=======
           wrangler d1 execute hrgroups-db --file db/migrations/0008_health_monitoring.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0009_journal_closing_eartag.sql --remote --yes 2>/dev/null || true
           echo "✅ Core migrations applied (0001–0003, 0007–0009)"
->>>>>>> feature/public-website
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
