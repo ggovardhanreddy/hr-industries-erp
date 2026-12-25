@@ -9,11 +9,11 @@ import { RecordDungSaleModal } from './RecordDungSaleModal';
 
 interface DungViewProps {
   initialSummary: any;
-  initialCollections: any[];
-  initialSales: any[];
+  initialCollections?: any[];
+  initialSales?: any[];
 }
 
-export function DungView({ initialSummary, initialCollections, initialSales }: DungViewProps) {
+export function DungView({ initialSummary, initialCollections = [], initialSales = [] }: DungViewProps) {
   const qc = useQueryClient();
   const [tab, setTab] = useState<'collections' | 'sales' | 'summary'>('collections');
   const [showCollection, setShowCollection] = useState(false);
