@@ -14,6 +14,8 @@ import { cn, formatDate, formatCurrency, formatNumber } from '@/lib/utils';
 import { RecordMilkModal } from './RecordMilkModal';
 import { AddHealthRecordModal } from './AddHealthRecordModal';
 import { AddCalfModal } from './AddCalfModal';
+import { RecordObservationModal } from '../health/RecordObservationModal';
+import { ConfirmDoseModal } from '../health/ConfirmDoseModal';
 import { CowJournal } from './CowJournal';
 import { PhotoUpload } from './PhotoUpload';
 import { EarTagHistory } from './EarTagHistory';
@@ -103,6 +105,8 @@ export function CowDetailClient({ cowId, initialCow, initialMilk, initialHealth,
   const [showMilkModal, setShowMilkModal] = useState(false);
   const [showHealthModal, setShowHealthModal] = useState(false);
   const [showCalfModal, setShowCalfModal] = useState(false);
+  const [showObsModal, setShowObsModal] = useState(false);
+  const [confirmDose, setConfirmDose] = useState<any>(null);
 
   const { data: cowData } = useQuery({ queryKey: ['cow', cowId], queryFn: () => apiCall<any>(`/api/v1/dairy/cows/${cowId}`).then(d=>(d as any)?.data??d), initialData: initialCow });
   const cow: Cow = cowData ?? initialCow;
