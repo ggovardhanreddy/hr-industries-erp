@@ -1,1 +1,0 @@
-var t={},m=(l,s,o)=>(t.__chunk_4694=(_,c,e)=>{"use strict";e.d(c,{Z:()=>r});let r=(0,e(5748).Z)("CircleCheck",[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["path",{d:"m9 12 2 2 4-4",key:"dzmm74"}]])},t);export{m as __getNamedExports};

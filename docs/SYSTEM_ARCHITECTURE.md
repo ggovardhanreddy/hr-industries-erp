@@ -1,196 +1,326 @@
-# HR Industries – System Architecture
+# HR INDUSTIES ERP — System Architecture
 
-## 1. Overview
-
-HR Industries ERP is a private, multi-industry business management platform covering:
-
-- **HR Farms** (Dairy)
-- **Poultry Farm**
-- **Paper Industry**
-
-It provides a single centralized accounting engine, partner management system, approval workflow, inventory engine, task management, document management, notifications and reporting — accessible from Android, iOS and Web.
+**Version:** 1.0  
+**Date:** 2026-12-25
 
 ---
 
-## 2. High-Level Architecture
+## 1. Platform Overview
 
 ```
-┌────────────────────────────────────────────────────────────┐
-│                     CLIENT LAYER                           │
-│  ┌──────────────────┐          ┌────────────────────────┐  │
-│  │   Flutter App    │          │   Next.js Web App       │  │
-│  │  (Android / iOS) │          │  (SSR + Client)         │  │
-│  └────────┬─────────┘          └───────────┬────────────┘  │
-└───────────┼────────────────────────────────┼───────────────┘
-            │   HTTPS / WSS                  │   HTTPS / WSS
-┌───────────▼────────────────────────────────▼───────────────┐
-│                   SUPABASE PLATFORM                        │
-│  ┌─────────────┐  ┌──────────────────┐  ┌───────────────┐  │
-│  │  Auth       │  │  PostgREST API   │  │  Realtime     │  │
-│  │  (JWT/MFA)  │  │  (auto REST)     │  │  (WebSocket)  │  │
-│  └─────────────┘  └──────────────────┘  └───────────────┘  │
-│  ┌─────────────┐  ┌──────────────────┐  ┌───────────────┐  │
-│  │  Edge       │  │  PostgreSQL 15+  │  │  Storage      │  │
-│  │  Functions  │  │  (Primary DB)    │  │  (Documents)  │  │
-│  │  (Deno)     │  │                  │  │               │  │
-│  └─────────────┘  └──────────────────┘  └───────────────┘  │
-└────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 3. Monorepo Structure
-
-```
-hr-industries-erp/
-├── apps/
-│   ├── web/                    # Next.js 14 (App Router)
-│   │   ├── app/                # Pages and layouts
-│   │   ├── components/         # Reusable UI components
-│   │   ├── lib/                # Utilities, Supabase client
-│   │   ├── hooks/              # React hooks
-│   │   ├── stores/             # Zustand state stores
-│   │   └── styles/             # Tailwind / global CSS
-│   └── mobile/                 # Flutter
-│       ├── lib/
-│       │   ├── core/           # App config, routing, DI
-│       │   ├── features/       # Feature modules
-│       │   ├── shared/         # Shared widgets, utils
-│       │   └── data/           # Repositories, Supabase client
-│       └── test/
-├── supabase/
-│   ├── migrations/             # Numbered SQL migrations
-│   ├── functions/              # Deno Edge Functions
-│   └── seed/                   # Seed data scripts
-├── packages/
-│   ├── types/                  # Shared TypeScript types
-│   ├── shared/                 # Shared business logic
-│   └── validation/             # Zod schemas
-├── docs/                       # All architecture documentation
-├── .github/
-│   └── workflows/              # CI/CD pipelines
-├── package.json                # Workspace root
-├── turbo.json                  # Turborepo config
-└── README.md
+┌─────────────────────────────────────────────────────────────────┐
+│                        End Users                                 │
+│         Web Browsers          Android / iOS Mobile               │
+└──────────────┬────────────────────────┬────────────────────────-┘
+               │                        │
+               ▼                        ▼
+┌──────────────────────┐    ┌─────────────────────────┐
+│  Cloudflare Pages    │    │  Flutter App (APK/IPA)  │
+│  hrgroups.pages.dev  │    │  Direct HTTP to API      │
+│  Next.js 14          │    │                          │
+│  Edge Runtime        │    └─────────────┬────────────┘
+└──────────┬───────────┘                  │
+           │  HTTPS                        │  HTTPS + Bearer JWT
+           ▼                              ▼
+┌────────────────────────────────────────────────────────────────-┐
+│               Cloudflare Workers API                             │
+│   hrgroups-api.govardhan-reddy-g-94.workers.dev                  │
+│                                                                   │
+│   Framework: Hono v4 (TypeScript)                                │
+│   Routes: /api/v1/{auth,dashboard,dairy,poultry,paper,finance,   │
+│            inventory,tasks,documents,partners,employees,          │
+│            activities}                                            │
+│                                                                   │
+│   Middleware: CORS → Demo Guard → Auth (JWT) → Route Handler     │
+└──────────┬────────────────────────────────────────-──────────────┘
+           │  D1 Binding                           │  R2 Binding (Phase 2)
+           ▼                                       ▼
+┌──────────────────────┐             ┌──────────────────────────┐
+│  Cloudflare D1       │             │  Cloudflare R2            │
+│  hrgroups-db         │             │  Document/Image Storage   │
+│  SQLite (34 tables)  │             │  Signed URLs              │
+└──────────────────────┘             └──────────────────────────┘
 ```
 
 ---
 
-## 4. Technology Stack
+## 2. Technology Stack
 
-| Layer              | Technology                               |
-|--------------------|------------------------------------------|
-| Web Framework      | Next.js 14 (App Router, RSC)             |
-| Mobile Framework   | Flutter 3.x                              |
-| Database           | Supabase PostgreSQL 15                   |
-| Auth               | Supabase Auth (JWT + MFA)                |
-| File Storage       | Supabase Storage                         |
-| Realtime           | Supabase Realtime (WebSocket)            |
-| Edge Functions     | Supabase Edge Functions (Deno)           |
-| State (Web)        | Zustand + React Query (TanStack)         |
-| State (Mobile)     | Riverpod                                 |
-| Styling (Web)      | Tailwind CSS + shadcn/ui                 |
-| Monorepo           | Turborepo + pnpm workspaces              |
-| Validation         | Zod (shared), dart_validation (mobile)   |
-| Testing (Web)      | Vitest + Playwright                      |
-| Testing (Mobile)   | Flutter Test                             |
-| CI/CD              | GitHub Actions                           |
-| Charts (Web)       | Recharts                                 |
-| Charts (Mobile)    | fl_chart                                 |
-| PDF (Web)          | react-pdf                                |
-| Offline (Mobile)   | Hive + drift (SQLite)                    |
+| Layer | Technology | Version | Deployment |
+|---|---|---|---|
+| Web Frontend | Next.js App Router | 14 | Cloudflare Pages |
+| Web Runtime | `@cloudflare/next-on-pages` | 1.x | Edge functions |
+| Mobile | Flutter | 3.27.1 | APK/IPA |
+| API | Cloudflare Workers + Hono | v4 | Wrangler deploy |
+| Database | Cloudflare D1 (SQLite) | — | Managed |
+| Storage | Cloudflare R2 | — | Managed (Phase 2) |
+| Auth | Custom JWT (HS256) | — | Built-in |
+| CI/CD | GitHub Actions | — | Auto on main |
+| State (web) | TanStack Query v5 | — | Client-side |
+| Styling | Tailwind CSS v3 | — | Build-time |
+| Icons | Lucide React | — | Bundle |
+| Mobile state | Flutter Riverpod v2 | — | Runtime |
+| Mobile nav | go_router | 14.x | Runtime |
 
 ---
 
-## 5. Authentication Architecture
+## 3. Authentication Flow
 
 ```
-User → Login Form
-       → Supabase Auth (email/password)
-       → Optional MFA (TOTP)
-       → JWT issued (access_token + refresh_token)
-       → User session stored
+1. POST /api/v1/auth/login
+   { email, password }
+   → Verify PBKDF2-SHA256 (100,000 iterations)
+   → Sign JWT { sub: userId, email, role, company_id, exp: +7d }
+   → Return { token, user }
 
-Partner Invitation Flow:
-  Owner → invite_partner RPC → Supabase Auth invite → Email link
-       → Partner sets password → MFA enrollment → Active partner
-```
+2. Web: document.cookie = "hrg_session=<token>; Secure; SameSite=Lax"
+   Web: window.location.href = "/dashboard"  (hard redirect)
 
-### JWT Claims (custom via auth hook)
-```json
-{
-  "sub": "user-uuid",
-  "company_id": "company-uuid",
-  "role": "owner | partner",
-  "partner_id": "partner-uuid",
-  "permissions": ["approve_payments", "manage_settings"]
-}
+3. Next.js middleware (apps/web/lib/api/middleware.ts):
+   → Parse raw Cookie: header string (not next/headers cookies())
+   → Inject x-auth-token header for downstream pages
+   → Redirect /auth/* if already authenticated
+
+4. Server Component (getServerUser()):
+   → Read x-auth-token from headers() or parse Cookie: header
+   → Decode JWT payload locally (no DB round-trip)
+   → Return user object from payload
+
+5. API calls (apps/web/lib/api/server.ts → serverApi()):
+   → Attach "Authorization: Bearer <token>" header
+   → Workers authMiddleware verifies JWT signature + expiry
+   → c.set('user', payload) for route handlers
 ```
 
 ---
 
-## 6. Data Isolation
-
-- Every table has a `company_id` column.
-- All RLS policies enforce `company_id = auth.jwt() -> 'company_id'`.
-- Partners can only see data for their own company.
-- No cross-company data leakage is possible through the API.
-
----
-
-## 7. Industry Routing
-
-Every financial and operational record has an `industry` field:
-
-```sql
-CREATE TYPE industry_type AS ENUM ('dairy', 'poultry', 'paper', 'shared');
-```
-
-This allows industry-filtered dashboards, reports and entity lookups.
-
----
-
-## 8. Offline Architecture (Mobile)
+## 4. Data Model — Module Relationships
 
 ```
-Flutter App
-  └── Offline Layer (Hive / Drift)
-        ├── Draft Operational Records (tasks, milk, eggs)
-        ├── Pending Sync Queue
-        └── Conflict Resolver
+Company
+  └── Partners (users with roles: owner / partner)
+  └── Suppliers
+  └── Customers
+  └── BankAccounts
+  └── Accounts (Chart of Accounts)
 
-  └── Online Layer (Supabase Client)
-        ├── Sync pending queue on reconnect
-        ├── Idempotency keys prevent duplicates
-        └── Server validates and commits
+Dairy Module:
+  Cow → MilkRecords
+      → HealthRecords
+      → BreedingRecords
+  Cow ← Supplier (seller)
+
+Poultry Module:
+  PoultryBatch → BirdCounts
+               → EggCollections
+               → FeedRecords
+  PoultryBatch ← Supplier
+
+Paper Module:
+  PaperMachine → PaperProduction
+              → Maintenance
+
+Finance Module:
+  Bill → Supplier, InvoiceLines, Payments
+  Invoice → Customer, InvoiceLines, Payments
+  Payment → BankAccount, ApprovalRequest → ApprovalVotes
+  JournalEntry → JournalLines → Accounts
+
+Cross-cutting:
+  Tasks → any entity
+  Documents → any entity
+  Notifications → Partners
+  AuditLogs → any table
+  InventoryItems → InventoryTransactions
+  EntityLinks → any source/target pair
 ```
 
-Financial postings and approvals always require server-side validation. They are blocked in offline mode.
+---
+
+## 5. API Design Principles
+
+1. **All routes require auth** (`authMiddleware` applied to every route group)
+2. **Company isolation** — every query filters by `user.company_id` from JWT
+3. **Zod validation** — all POST/PATCH bodies parsed and validated
+4. **Soft deletes** — `deleted_at IS NULL` guards on sensitive entities (cows, batches, machines)
+5. **Consistent response shape**:
+   ```json
+   { "success": true, "data": [...], "count": N }
+   { "success": false, "error": "message" }
+   ```
+6. **No fake data** — all responses come from D1
+7. **Demo mode** — global write guard checks raw Bearer token before authMiddleware
 
 ---
 
-## 9. Edge Functions (Supabase Deno)
+## 6. Web Application Structure
 
-| Function                     | Purpose                                      |
-|------------------------------|----------------------------------------------|
-| `post-journal-entry`         | Validate and post balanced journal entries   |
-| `initiate-payment`           | Create payment with approval workflow        |
-| `approve-payment`            | Record approval vote with race protection    |
-| `invite-partner`             | Send partner invitation email                |
-| `close-financial-year`       | Year-end closing with balances forward       |
-| `send-notifications`         | Dispatch push + email notifications          |
-| `generate-report`            | Server-side report generation                |
-| `reconcile-bank`             | Bank reconciliation processing               |
+```
+apps/web/
+  app/
+    (app)/           ← Authenticated ERP layout group
+      layout.tsx     ← Auth check, AppSidebar, AppHeader
+      dashboard/
+      dairy/
+      poultry/
+      paper/
+      finance/
+      bills/
+      bank/
+      payments/
+      invoices/
+      partners/
+      approvals/
+      employees/
+      inventory/
+      activities/
+      tasks/
+      reports/
+      documents/
+      notifications/
+      settings/
+    auth/
+      login/
+      forgot-password/
+    api/
+      clear-session/
+    page.tsx          ← Public home / redirect
+  components/
+    layout/           AppSidebar, AppHeader
+    dashboard/        DashboardMetricCard, IndustrySummaryCard, widgets
+    dairy/            DairyDashboard
+    poultry/          PoultryDashboard
+    paper/            PaperDashboard
+    finance/          BillsList, InvoicesView, BankView, PaymentsView, ApprovalsView, TransactionsView
+    employees/        EmployeesView
+    inventory/        InventoryView
+    tasks/            TasksView
+    documents/        DocumentsView
+    notifications/    NotificationsView
+    partners/         PartnersView
+    reports/          ReportsView, ExcelReportsPanel, PrintableReport
+    settings/         SettingsView
+    shared/           QueryProvider, DemoBanner
+  lib/
+    api/
+      middleware.ts   ← Next.js middleware (auth, demo mode)
+      server.ts       ← getServerUser(), serverApi(), getToken()
+    demo.ts           ← IS_DEMO, DEMO_TOKEN, DEMO_USER constants
+    utils.ts          ← cn() utility
+```
 
 ---
 
-## 10. Security Principles
+## 7. Mobile Application Structure
 
-1. Service-role key never sent to client.
-2. All destructive operations go through RPC functions with server-side permission checks.
-3. Posted journal entries are immutable — reversals create new entries.
-4. Financial tables have audit triggers.
-5. Document storage uses signed URLs with expiry.
-6. MFA enforced for owner account.
-7. Rate limiting on auth endpoints.
-8. Idempotency keys on all payment submissions.
+```
+apps/mobile/
+  lib/
+    main.dart                    ← App entry, provider scope, router init
+    core/
+      config/app_config.dart     ← API URL constant
+      routing/app_router.dart    ← go_router routes
+    data/
+      supabase_client/
+        api_client.dart          ← HRGroupsApiClient (HTTP + SharedPreferences)
+      local_storage/
+        offline_sync.dart        ← Offline draft queue
+      repositories/
+        dairy_repository.dart    ← Dairy API calls
+        finance_repository.dart  ← Finance API calls
+    features/
+      auth/                      Login, ForgotPassword
+      dashboard/                 DashboardScreen
+      dairy/cows/                CowListScreen, CowDetailScreen
+      dairy/milk/                MilkListScreen
+      poultry/batches/           BatchListScreen, BatchDetailScreen
+      paper/machines/            MachineListScreen, MachineDetailScreen
+      finance/bills/             BillsListScreen
+      finance/payments/          PaymentsListScreen
+      finance/approvals/         ApprovalsScreen
+      employees/                 EmployeesScreen
+      tasks/                     TasksScreen
+      inventory/                 InventoryScreen
+      documents/                 DocumentsScreen
+      reports/                   ReportsScreen
+      settings/                  SettingsScreen
+      notifications/             NotificationsScreen
+    shared/
+      screens/main_scaffold.dart ← Bottom nav + drawer
+      theme/app_theme.dart       ← Brand colors, Material 3 theme
+```
+
+---
+
+## 8. Database Migration Strategy
+
+Migrations live in `db/migrations/` and are applied by CI.
+
+**Rules:**
+- Schema migrations (CREATE TABLE, CREATE INDEX) → always idempotent via `CREATE TABLE IF NOT EXISTS`
+- Seed migrations → use `INSERT OR IGNORE`
+- Password/data migrations → run ONCE manually, then archive (not run by CI)
+- New tables → new numbered file, e.g. `0007_r2_uploads.sql`
+- Never DROP TABLE or DROP COLUMN in automated migrations
+- Never DELETE records in automated migrations
+
+**Current state:**
+```
+0001_initial.sql     — 34 tables, full schema          ← CI runs
+0002_seed.sql        — company, users, accounts         ← CI runs
+0003_employees.sql   — employee table                   ← CI runs
+0004_fix_passwords.sql — one-time password fix          ← ARCHIVED (manual only)
+0005_reset_passwords.sql — one-time password reset      ← ARCHIVED (manual only)
+0006_update_passwords_2027.sql — final passwords        ← ARCHIVED (manual only)
+```
+
+---
+
+## 9. Security Architecture
+
+| Layer | Mechanism |
+|---|---|
+| Transport | HTTPS everywhere (Cloudflare terminates TLS) |
+| Authentication | PBKDF2-SHA256 (100k iterations) + JWT HS256 |
+| Authorization | Per-route `authMiddleware`, company_id from JWT |
+| Session | 7-day JWT, `Secure; SameSite=Lax` cookie |
+| Data isolation | All queries: `WHERE company_id = ?` from JWT |
+| Write protection | Demo guard before authMiddleware |
+| Input validation | Zod schemas on all POST/PATCH bodies |
+| SQL injection | D1 parameterized queries only (`.bind(...)`) |
+| Secrets | Cloudflare secrets + GitHub encrypted secrets |
+| CORS | Explicit allowlist + `*.hrgroups.pages.dev` |
+
+---
+
+## 10. Deployment Architecture
+
+```
+GitHub Push to main
+       │
+       ├─► Workers API → wrangler deploy
+       │
+       ├─► D1 Migrations → wrangler d1 execute (0001–0003)
+       │
+       ├─► Next.js Build → @cloudflare/next-on-pages
+       │        → wrangler pages deploy
+       │        → Post-deploy health check
+       │
+       └─► Flutter APK → flutter build apk --release
+                → GitHub artifact (30-day retention)
+```
+
+---
+
+## 11. Planned Extensions (Phase 2+)
+
+| Feature | Technology | Phase |
+|---|---|---|
+| Document storage | Cloudflare R2 + signed URLs | Phase 2 |
+| Excel export | `xlsx` (SheetJS) on Workers | Phase 14 |
+| PDF generation | `pdf-lib` or Puppeteer | Phase 14 |
+| Push notifications | Firebase Cloud Messaging | Phase 15 |
+| Rate limiting | Cloudflare rate limiting rules | Phase 2 |
+| Session blacklist | D1 token_blacklist table | Phase 2 |
+| Global search | D1 FTS5 or separate search index | Phase 6 |
+| iOS build | macOS CI runner | Phase 16 |

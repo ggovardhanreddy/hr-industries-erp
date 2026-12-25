@@ -1,7 +1,7 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../supabase_client/supabase_client.dart';
+import '../supabase_client/api_client.dart';
 
 /// Offline-first sync manager for operational drafts
 /// Financial postings ALWAYS require online validation

@@ -38,6 +38,14 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────
   # 2. Apply D1 Database Migrations
+  #
+  # Rules:
+  #   - 0001 (schema) and 0002 (seed) and 0003 (employees) are
+  #     idempotent — safe to run every deploy.
+  #   - 0004–0006 were one-time password fixes; they are archived
+  #     here but NOT run automatically to avoid resetting passwords
+  #     on every push.  Run manually: wrangler d1 execute hrgroups-db
+  #     --file db/migrations/000N_xxx.sql --remote --yes
   # ─────────────────────────────────────────────────────────────
   migrate-db:
     name: 🗄️ Apply D1 Migrations
@@ -50,21 +58,22 @@ jobs:
       - name: Install wrangler
         run: npm install -g wrangler
 
-      - name: Apply migrations
+      - name: Apply schema & seed migrations (idempotent)
         run: |
           wrangler d1 execute hrgroups-db --file db/migrations/0001_initial.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0002_seed.sql --remote --yes 2>/dev/null || true
           wrangler d1 execute hrgroups-db --file db/migrations/0003_employees.sql --remote --yes 2>/dev/null || true
-          wrangler d1 execute hrgroups-db --file db/migrations/0004_fix_passwords.sql --remote --yes 2>/dev/null || true
-          wrangler d1 execute hrgroups-db --file db/migrations/0005_reset_passwords.sql --remote --yes 2>/dev/null || true
-          wrangler d1 execute hrgroups-db --file db/migrations/0006_update_passwords_2027.sql --remote --yes 2>/dev/null || true
-          echo "✅ All 6 migrations applied"
+          echo "✅ Core migrations applied (0001–0003)"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # ─────────────────────────────────────────────────────────────
   # 3. Build Next.js for Cloudflare Pages
+  #
+  # Demo mode: controlled via GitHub secret NEXT_PUBLIC_DEMO_MODE.
+  #   Set secret to "true" to enable public demo; leave unset (or
+  #   "false") for production login-required mode.
   # ─────────────────────────────────────────────────────────────
   build-and-deploy-pages:
     name: 🌐 Deploy to Cloudflare Pages
@@ -89,9 +98,9 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
-          # ── Demo mode (set both to "false" to restore mandatory login) ──────
-          NEXT_PUBLIC_DEMO_MODE: "true"
-          NEXT_PUBLIC_DEMO_TOKEN: "hrg-demo-ro-k9x2m5p8-2026"
+          # Demo mode: default OFF. Set GitHub secret NEXT_PUBLIC_DEMO_MODE=true to enable.
+          NEXT_PUBLIC_DEMO_MODE: ${{ secrets.NEXT_PUBLIC_DEMO_MODE || 'false' }}
+          NEXT_PUBLIC_DEMO_TOKEN: ${{ secrets.NEXT_PUBLIC_DEMO_TOKEN || '' }}
 
       - name: Install wrangler for deploy
         run: npm install -g wrangler
@@ -101,6 +110,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Post-deployment health check
+        run: |
+          sleep 15
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://hrgroups-api.govardhan-reddy-g-94.workers.dev/api/health)
+          if [ "$STATUS" != "200" ]; then
+            echo "❌ Health check failed (HTTP $STATUS)"
+            exit 1
+          fi
+          echo "✅ API health check passed (HTTP $STATUS)"
 
   # ─────────────────────────────────────────────────────────────
   # 4. Build Flutter Android APK
