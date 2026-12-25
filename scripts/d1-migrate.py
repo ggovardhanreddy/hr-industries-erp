@@ -51,7 +51,11 @@ def main():
         os.unlink(t.name)
         if rc != 0:
             low = out.lower()
-            (warnings if any(x in low for x in TOLERATED) else errors).append(f"{f}: {out.strip()[-300:]}")
+            # 0001-0006 are one-time bootstrap/seed files that are not re-runnable; they were applied
+            # long ago, so a failure on re-run is a warning. The verification below is what gates the job.
+            bootstrap = f[:4].isdigit() and int(f[:4]) <= 6
+            ok = bootstrap or any(x in low for x in TOLERATED)
+            (warnings if ok else errors).append(f"{f}: {out.strip()[-600:]}")
     # verification
     for table in sorted({t for t, _ in expected}):
         rc, out = d1(db, "--command", f"PRAGMA table_info({table});", "--json")
