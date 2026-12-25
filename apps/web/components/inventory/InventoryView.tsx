@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { Package, Search, AlertTriangle } from 'lucide-react';
+import { Package, Search, AlertTriangle, Plus, ArrowDownToLine } from 'lucide-react';
 import { formatCurrency, cn } from '@/lib/utils';
+import { AddItemModal } from '@/components/inventory/AddItemModal';
+import { RecordStockModal } from '@/components/inventory/RecordStockModal';
 
 const categoryColors: Record<string, string> = {
   feed:        'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
@@ -17,6 +19,9 @@ const categoryColors: Record<string, string> = {
 
 export function InventoryView() {
   const [search, setSearch] = useState('');
+  const [showAddItem, setShowAddItem] = useState(false);
+  const [showRecordStock, setShowRecordStock] = useState(false);
+  const [stockItemId, setStockItemId] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['inventory-items'],
@@ -38,7 +43,7 @@ export function InventoryView() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <Package className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
@@ -47,6 +52,22 @@ export function InventoryView() {
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Track stock levels, manage items and monitor low inventory
           </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { setStockItemId(null); setShowRecordStock(true); }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[#142B45] text-[#142B45] dark:border-blue-400 dark:text-blue-300 text-sm font-semibold hover:bg-[#142B45]/5 transition-colors"
+          >
+            <ArrowDownToLine className="w-4 h-4" />
+            Record Stock
+          </button>
+          <button
+            onClick={() => setShowAddItem(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#142B45] text-white text-sm font-semibold hover:bg-[#1a3659] transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add Item
+          </button>
         </div>
       </div>
 
@@ -104,6 +125,7 @@ export function InventoryView() {
                   <th className="text-right text-xs font-medium text-gray-500 px-4 py-3">Current Stock</th>
                   <th className="text-right text-xs font-medium text-gray-500 px-4 py-3">Min Stock</th>
                   <th className="text-right text-xs font-medium text-gray-500 px-4 py-3">Unit Cost</th>
+                  <th className="text-center text-xs font-medium text-gray-500 px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
@@ -154,6 +176,15 @@ export function InventoryView() {
                       <td className="px-4 py-3 text-right font-mono font-semibold text-gray-900 dark:text-white">
                         {formatCurrency(item.unit_cost ?? 0)}
                       </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          onClick={() => { setStockItemId(item.id); setShowRecordStock(true); }}
+                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-[#142B45]/5 hover:bg-[#142B45]/10 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 text-[#142B45] dark:text-blue-300 font-medium transition-colors"
+                        >
+                          <ArrowDownToLine className="w-3 h-3" />
+                          Stock
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
@@ -169,6 +200,16 @@ export function InventoryView() {
           </div>
         )}
       </div>
+
+      {showAddItem && (
+        <AddItemModal onClose={() => setShowAddItem(false)} />
+      )}
+      {showRecordStock && (
+        <RecordStockModal
+          itemId={stockItemId ?? undefined}
+          onClose={() => { setShowRecordStock(false); setStockItemId(null); }}
+        />
+      )}
     </div>
   );
 }
