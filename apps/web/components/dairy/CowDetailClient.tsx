@@ -823,6 +823,91 @@ export function CowDetailClient({
         {/* ════ MEDICINES ════ */}
         {activeTab === 'medicines' && (
           <div className="space-y-6">
+
+            {/* TODAY'S PENDING DOSES */}
+            {dueToday.length > 0 && (
+              <div className="bg-white dark:bg-gray-900 rounded-xl border border-amber-200 dark:border-amber-800 overflow-hidden">
+                <div className="p-4 border-b border-amber-100 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20">
+                  <h3 className="font-semibold text-amber-800 dark:text-amber-300 text-sm flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-500" />
+                    Today's Pending Doses
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">{dueToday.length}</span>
+                  </h3>
+                </div>
+                <div className="divide-y divide-amber-50 dark:divide-amber-900/20">
+                  {(dueToday as any[]).map((dose: any) => {
+                    const isOverdue = dose.scheduled_time && new Date(dose.scheduled_time) < new Date();
+                    return (
+                      <div key={dose.id} className={cn(
+                        'p-4 border-l-4',
+                        isOverdue ? 'border-red-400 bg-red-50/40 dark:bg-red-900/10' : 'border-amber-400 bg-amber-50/40 dark:bg-amber-900/10'
+                      )}>
+                        <div className="flex items-center gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-gray-900 dark:text-white">{dose.medicine_name}</span>
+                              {isOverdue && <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Overdue</span>}
+                            </div>
+                            <p className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
+                              <Clock className="w-3 h-3" />
+                              {dose.scheduled_time ? new Date(dose.scheduled_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                              {' · '}{dose.dose_amount} {dose.dose_unit}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => setConfirmDose(dose)}
+                            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5" />
+                            Give
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ACTIVE SCHEDULES */}
+            {schedulesData.length > 0 && (
+              <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 overflow-hidden">
+                <div className="p-4 border-b border-gray-100 dark:border-gray-800">
+                  <h3 className="font-semibold text-gray-900 dark:text-white text-sm flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-green-500" />
+                    Active Medicine Schedules
+                  </h3>
+                </div>
+                <div className="divide-y divide-gray-50 dark:divide-gray-800">
+                  {(schedulesData as any[]).map((sch: any) => {
+                    const given = sch.doses_given ?? 0;
+                    const total = sch.total_doses ?? 1;
+                    const pct = Math.round((given / Math.max(total, 1)) * 100);
+                    return (
+                      <div key={sch.id} className="p-4 border-l-4 border-green-400 bg-green-50/40 dark:bg-green-900/10">
+                        <div className="flex items-start gap-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{sch.medicine_name}</p>
+                            <p className="text-xs text-gray-500 mt-0.5">{sch.dose_amount} {sch.dose_unit} · {sch.schedule_type?.replace(/_/g, ' ')} · {sch.route}</p>
+                            <div className="mt-2">
+                              <div className="flex justify-between text-xs text-gray-400 mb-1">
+                                <span>{given}/{total} doses given</span>
+                                {sch.days_remaining != null && <span>{sch.days_remaining}d remaining</span>}
+                              </div>
+                              <div className="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                                <div className="h-full bg-green-500 rounded-full" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {schedulesLoading && <TabSkeleton />}
+
             {/* Active prescriptions */}
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
               <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
@@ -1179,6 +1264,32 @@ export function CowDetailClient({
             setShowCalfModal(false);
             refetchCalves();
             qc.invalidateQueries({ queryKey: ['cow', cowId] });
+          }}
+        />
+      )}
+      {showObsModal && (
+        <RecordObservationModal
+          cowId={cowId}
+          cowName={cowDisplayName}
+          entityType="cow"
+          onClose={() => {
+            setShowObsModal(false);
+            refetchObservations();
+          }}
+        />
+      )}
+      {confirmDose && (
+        <ConfirmDoseModal
+          doseId={confirmDose.id}
+          medicineName={confirmDose.medicine_name ?? ''}
+          scheduledTime={confirmDose.scheduled_time ?? new Date().toISOString()}
+          doseAmount={confirmDose.dose_amount ?? 1}
+          doseUnit={confirmDose.dose_unit ?? 'ml'}
+          entityName={cowDisplayName}
+          onClose={() => {
+            setConfirmDose(null);
+            qc.invalidateQueries({ queryKey: ['doses-due', cowId] });
+            qc.invalidateQueries({ queryKey: ['schedules', cowId] });
           }}
         />
       )}

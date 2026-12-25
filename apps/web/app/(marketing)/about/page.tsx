@@ -11,31 +11,22 @@ export const metadata: Metadata = {
 
 const divisions = [
   {
-    icon: '🐄',
-    name: 'HR Dairy Farms',
+    icon: '🐄', name: 'HR Dairy Farms',
     desc: 'Our flagship dairy operation managing 500+ head of cattle across multiple breeds. We produce premium fresh milk, butter and dairy products for local markets.',
     highlights: ['500+ cattle', 'HF & Jersey breeds', 'Daily 10,000+ litres'],
-    color: 'from-emerald-50 to-teal-50',
-    border: 'border-emerald-200',
-    iconBg: 'bg-emerald-100',
+    color: 'from-emerald-50 to-teal-50', border: 'border-emerald-200', iconBg: 'bg-emerald-100',
   },
   {
-    icon: '🐔',
-    name: 'HR Poultry',
+    icon: '🐔', name: 'HR Poultry',
     desc: 'Modern poultry operations with bio-secure housing, climate control, and disease management protocols ensuring the highest quality poultry products.',
     highlights: ['Commercial broiler batches', 'Bio-secure sheds', 'Integrated feed management'],
-    color: 'from-amber-50 to-yellow-50',
-    border: 'border-amber-200',
-    iconBg: 'bg-amber-100',
+    color: 'from-amber-50 to-yellow-50', border: 'border-amber-200', iconBg: 'bg-amber-100',
   },
   {
-    icon: '📄',
-    name: 'HR Paper Industry',
+    icon: '📄', name: 'HR Paper Industry',
     desc: 'Industrial-scale paper manufacturing and processing. We produce a range of paper products leveraging sustainable raw materials and efficient machinery.',
     highlights: ['Industrial capacity', 'Quality certifications', 'Sustainable practices'],
-    color: 'from-sky-50 to-blue-50',
-    border: 'border-sky-200',
-    iconBg: 'bg-sky-100',
+    color: 'from-sky-50 to-blue-50', border: 'border-sky-200', iconBg: 'bg-sky-100',
   },
 ];
 
@@ -53,7 +44,7 @@ export default function AboutPage() {
 
       {/* Hero */}
       <section className="relative pt-32 pb-20 bg-gradient-to-br from-[#142B45] via-[#1a3858] to-[#0f2035] overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'linear-gradient(#176B4A 1px, transparent 1px), linear-gradient(90deg, #176B4A 1px, transparent 1px)', backgroundSize: '50px 50px' }} />
+        <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'linear-gradient(#176B4A 1px,transparent 1px),linear-gradient(90deg,#176B4A 1px,transparent 1px)', backgroundSize: '50px 50px' }} />
         <div className="absolute top-20 right-20 w-72 h-72 bg-[#C5A45A]/10 rounded-full blur-3xl" />
         <div className="container mx-auto px-6 relative z-10 text-center max-w-3xl">
           <span className="inline-block bg-[#C5A45A]/20 text-[#C5A45A] text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">Our Story</span>
@@ -80,12 +71,7 @@ export default function AboutPage() {
               </p>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              {[
-                { n: '15+', l: 'Years Farming' },
-                { n: '500+', l: 'Cattle Head' },
-                { n: '3', l: 'Industry Divisions' },
-                { n: '50+', l: 'Team Members' },
-              ].map((s) => (
+              {[{ n: '15+', l: 'Years Farming' }, { n: '500+', l: 'Cattle Head' }, { n: '3', l: 'Industry Divisions' }, { n: '50+', l: 'Team Members' }].map((s) => (
                 <div key={s.l} className="bg-[#F5F7FA] rounded-2xl p-6 text-center">
                   <div className="text-4xl font-black text-[#142B45] mb-1">{s.n}</div>
                   <div className="text-gray-500 text-sm">{s.l}</div>
@@ -108,17 +94,13 @@ export default function AboutPage() {
             {divisions.map((div) => (
               <div key={div.name} className={`bg-gradient-to-r ${div.color} rounded-2xl p-8 border ${div.border}`}>
                 <div className="flex flex-col md:flex-row gap-6 items-start">
-                  <div className={`w-16 h-16 rounded-2xl ${div.iconBg} flex items-center justify-center text-3xl flex-shrink-0`}>
-                    {div.icon}
-                  </div>
+                  <div className={`w-16 h-16 rounded-2xl ${div.iconBg} flex items-center justify-center text-3xl flex-shrink-0`}>{div.icon}</div>
                   <div className="flex-1">
                     <h3 className="text-[#142B45] font-black text-xl mb-2">{div.name}</h3>
                     <p className="text-gray-600 text-sm leading-relaxed mb-4">{div.desc}</p>
                     <div className="flex flex-wrap gap-2">
                       {div.highlights.map((h) => (
-                        <span key={h} className="bg-white/60 text-[#142B45] text-xs font-medium px-3 py-1 rounded-full border border-white">
-                          ✓ {h}
-                        </span>
+                        <span key={h} className="bg-white/60 text-[#142B45] text-xs font-medium px-3 py-1 rounded-full border border-white">✓ {h}</span>
                       ))}
                     </div>
                   </div>
@@ -150,18 +132,14 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Contact info */}
+      {/* CTA */}
       <section className="py-16 bg-gradient-to-br from-[#142B45] to-[#0f2035]">
         <div className="container mx-auto px-6 text-center">
           <h2 className="text-3xl font-black text-white mb-4">Get in touch with us</h2>
           <p className="text-white/60 mb-8">We&apos;d love to hear from you — whether you&apos;re a customer, supplier, or simply curious about our work.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/contact" className="inline-flex items-center gap-2 bg-[#176B4A] text-white font-semibold px-7 py-3.5 rounded-xl hover:bg-[#1a7d57] transition-all text-sm">
-              Contact Us
-            </Link>
-            <Link href="/auth/login" className="inline-flex items-center gap-2 border border-white/25 text-white font-semibold px-7 py-3.5 rounded-xl hover:bg-white/10 transition-all text-sm">
-              Login to ERP
-            </Link>
+            <Link href="/contact" className="inline-flex items-center gap-2 bg-[#176B4A] text-white font-semibold px-7 py-3.5 rounded-xl hover:bg-[#1a7d57] transition-all text-sm">Contact Us</Link>
+            <Link href="/auth/login" className="inline-flex items-center gap-2 border border-white/25 text-white font-semibold px-7 py-3.5 rounded-xl hover:bg-white/10 transition-all text-sm">Login to ERP</Link>
           </div>
         </div>
       </section>

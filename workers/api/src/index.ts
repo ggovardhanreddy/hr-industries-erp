@@ -21,6 +21,10 @@ import medicinesRoutes from './routes/medicines';
 import feedRoutes from './routes/feed';
 import cleaningRoutes from './routes/cleaning';
 import dungRoutes from './routes/dung';
+// Health monitoring + medicine schedules + notifications (migration 0008)
+import healthRoutes from './routes/health';
+import schedulesRoutes from './routes/schedules';
+import notificationsRoutes from './routes/notifications';
 
 const app = new Hono<Env>();
 
@@ -99,4 +103,15 @@ app.route('/api/v1/feed', feedRoutes);
 app.route('/api/v1/cleaning', cleaningRoutes);
 app.route('/api/v1/dung', dungRoutes);
 
-export default app;
+// Health monitoring + schedules + notifications (migration 0008)
+app.route('/api/v1/health', healthRoutes);
+app.route('/api/v1/schedules', schedulesRoutes);
+app.route('/api/v1/notifications', notificationsRoutes);
+
+export default {
+  fetch: app.fetch,
+  async scheduled(event: ScheduledEvent, env: Env['Bindings'], ctx: ExecutionContext) {
+    const { handleCron } = await import('./cron');
+    ctx.waitUntil(handleCron(event, env, ctx));
+  },
+};

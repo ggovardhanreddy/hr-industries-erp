@@ -53,6 +53,8 @@ export type Env = {
     DEMO_MODE: string;
     /** Shared token used by the web app when DEMO_MODE is "true" */
     DEMO_TOKEN: string;
+    /** Secret bearer token for internal cron endpoints */
+    CRON_SECRET: string;
   };
   Variables: {
     user: UserContext;
