@@ -26,3 +26,6 @@ bucket_name = "hrgroups-storage"
 [[kv_namespaces]]
 binding = "SESSIONS"
 id = "1e2c864bd20c4df8a68d4c400f242e92"
+
+[triggers]
+crons = ["*/15 * * * *"]
