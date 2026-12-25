@@ -15,7 +15,10 @@ import {
   X,
   Loader2,
   AlertCircle,
+  FileText,
 } from 'lucide-react';
+import { MarkAttendanceModal } from '@/components/hr/MarkAttendanceModal';
+import { CreatePayrollModal } from '@/components/hr/CreatePayrollModal';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -291,6 +294,8 @@ export function EmployeesView() {
   const [statusFilter, setStatusFilter] = useState('active');
   const [showAdd, setShowAdd] = useState(false);
   const [editEmployee, setEditEmployee] = useState<Employee | null>(null);
+  const [attendanceEmpId, setAttendanceEmpId] = useState<string | null>(null);
+  const [showPayroll, setShowPayroll] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['employees', industryFilter, statusFilter],
@@ -339,13 +344,22 @@ export function EmployeesView() {
             Manage employees across all HR Industries divisions
           </p>
         </div>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#142B45] text-white text-sm font-semibold hover:bg-[#1a3659] transition-colors"
-        >
-          <UserPlus className="w-4 h-4" />
-          Add Employee
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowPayroll(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[#142B45] text-[#142B45] dark:border-blue-400 dark:text-blue-300 text-sm font-semibold hover:bg-[#142B45]/5 transition-colors"
+          >
+            <FileText className="w-4 h-4" />
+            Payroll
+          </button>
+          <button
+            onClick={() => setShowAdd(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#142B45] text-white text-sm font-semibold hover:bg-[#1a3659] transition-colors"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add Employee
+          </button>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -438,7 +452,12 @@ export function EmployeesView() {
                           </span>
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900 dark:text-white">{emp.full_name}</p>
+                          <a
+                            href={`/employees/${emp.id}`}
+                            className="font-medium text-gray-900 dark:text-white hover:text-[#142B45] dark:hover:text-blue-300 hover:underline transition-colors"
+                          >
+                            {emp.full_name}
+                          </a>
                           {emp.phone && (
                             <p className="text-xs text-gray-400">{emp.phone}</p>
                           )}
@@ -497,8 +516,9 @@ export function EmployeesView() {
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                          title="View attendance"
+                          onClick={() => setAttendanceEmpId(emp.id)}
+                          className="p-1.5 rounded-lg hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-gray-400 hover:text-[#176B4A] dark:hover:text-green-400"
+                          title="Mark attendance"
                         >
                           <CalendarDays className="w-3.5 h-3.5" />
                         </button>
@@ -532,6 +552,15 @@ export function EmployeesView() {
           onClose={() => setEditEmployee(null)}
           onSaved={() => {}}
         />
+      )}
+      {attendanceEmpId && (
+        <MarkAttendanceModal
+          empId={attendanceEmpId}
+          onClose={() => setAttendanceEmpId(null)}
+        />
+      )}
+      {showPayroll && (
+        <CreatePayrollModal onClose={() => setShowPayroll(false)} />
       )}
     </div>
   );

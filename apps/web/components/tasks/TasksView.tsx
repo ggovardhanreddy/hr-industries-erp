@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { ClipboardList, CheckCircle, Clock } from 'lucide-react';
+import { ClipboardList, CheckCircle, Clock, Plus } from 'lucide-react';
 import { formatDate, cn, industryConfig } from '@/lib/utils';
+import { CreateTaskModal } from '@/components/tasks/CreateTaskModal';
 
 type TaskStatus = 'all' | 'pending' | 'in_progress' | 'completed';
 
@@ -35,6 +36,7 @@ const filterTabs: { value: TaskStatus; label: string }[] = [
 
 export function TasksView() {
   const [activeFilter, setActiveFilter] = useState<TaskStatus>('all');
+  const [showCreate, setShowCreate] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
@@ -50,7 +52,7 @@ export function TasksView() {
 
   const completeMutation = useMutation({
     mutationFn: (taskId: string) =>
-      api.patch<any>(`/api/v1/tasks/${taskId}`, { status: 'completed' }),
+      api.patch<any>(`/api/v1/tasks/${taskId}/complete`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
@@ -64,7 +66,7 @@ export function TasksView() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <ClipboardList className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
@@ -74,6 +76,13 @@ export function TasksView() {
             Track and manage daily tasks across all industries
           </p>
         </div>
+        <button
+          onClick={() => setShowCreate(true)}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#142B45] text-white text-sm font-semibold hover:bg-[#1a3659] transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          New Task
+        </button>
       </div>
 
       {/* Filter Tabs */}
@@ -208,6 +217,10 @@ export function TasksView() {
           </div>
         )}
       </div>
+
+      {showCreate && (
+        <CreateTaskModal onClose={() => setShowCreate(false)} />
+      )}
     </div>
   );
 }
