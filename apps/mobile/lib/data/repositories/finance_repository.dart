@@ -1,4 +1,4 @@
-import '../supabase_client/supabase_client.dart';
+import '../supabase_client/api_client.dart';
 
 /// Repository for Finance, Bills, Payments and Approvals
 class FinanceRepository {
