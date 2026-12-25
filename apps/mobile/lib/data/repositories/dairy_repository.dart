@@ -1,6 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../supabase_client/supabase_client.dart';
+import '../supabase_client/api_client.dart';
 
 /// Repository for Dairy (HR Farms) data operations
 class DairyRepository {

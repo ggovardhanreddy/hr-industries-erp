@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/supabase_client/supabase_client.dart';
+import '../../data/supabase_client/api_client.dart';
 import '../theme/app_theme.dart';
 
 class MainScaffold extends StatelessWidget {

@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config/app_config.dart';
 import 'core/routing/app_router.dart';
-import 'data/supabase_client/supabase_client.dart';
+import 'data/supabase_client/api_client.dart';
 import 'shared/theme/app_theme.dart';
 
 void main() async {
