@@ -1,10 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import { PlusCircle, ChevronRight, Factory } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AddMachineModal } from './AddMachineModal';
+import { RecordProductionModal } from './RecordProductionModal';
+import { RecordMaintenanceModal } from './RecordMaintenanceModal';
 
 const machineStatusBadge: Record<string, string> = {
   active:      'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
@@ -13,7 +17,14 @@ const machineStatusBadge: Record<string, string> = {
   breakdown:   'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
 };
 
+type ProductionTarget = { machineId: string; machineName: string } | null;
+type MaintenanceTarget = { machineId: string; machineName: string } | null;
+
 export function PaperDashboard() {
+  const [showAddMachine, setShowAddMachine] = useState(false);
+  const [productionTarget, setProductionTarget] = useState<ProductionTarget>(null);
+  const [maintenanceTarget, setMaintenanceTarget] = useState<MaintenanceTarget>(null);
+
   const { data, isLoading } = useQuery({
     queryKey: ['paper-machines'],
     queryFn: () => api.get<any>('/api/v1/paper/machines'),
@@ -26,6 +37,23 @@ export function PaperDashboard() {
 
   return (
     <div className="p-6 space-y-6">
+      {/* Modals */}
+      {showAddMachine && <AddMachineModal onClose={() => setShowAddMachine(false)} />}
+      {productionTarget && (
+        <RecordProductionModal
+          machineId={productionTarget.machineId}
+          machineName={productionTarget.machineName}
+          onClose={() => setProductionTarget(null)}
+        />
+      )}
+      {maintenanceTarget && (
+        <RecordMaintenanceModal
+          machineId={maintenanceTarget.machineId}
+          machineName={maintenanceTarget.machineName}
+          onClose={() => setMaintenanceTarget(null)}
+        />
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -37,13 +65,13 @@ export function PaperDashboard() {
             Machine management, production tracking and paper operations
           </p>
         </div>
-        <Link
-          href="/paper/machines/new"
+        <button
+          onClick={() => setShowAddMachine(true)}
           className="flex items-center gap-1.5 px-4 py-2 bg-[#142B45] hover:bg-[#1a3658] text-white rounded-lg text-sm font-medium transition-colors"
         >
           <PlusCircle className="w-4 h-4" />
           Add Machine
-        </Link>
+        </button>
       </div>
 
       {/* Stats */}
@@ -122,6 +150,7 @@ export function PaperDashboard() {
                   <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Location</th>
                   <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Operator</th>
                   <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Status</th>
+                  <th className="text-left text-xs font-medium text-gray-500 px-4 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
@@ -155,6 +184,22 @@ export function PaperDashboard() {
                         {machine.status ?? 'unknown'}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => setProductionTarget({ machineId: machine.id, machineName: machine.machine_name })}
+                          className="px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50 transition-colors whitespace-nowrap"
+                        >
+                          📋 Production
+                        </button>
+                        <button
+                          onClick={() => setMaintenanceTarget({ machineId: machine.id, machineName: machine.machine_name })}
+                          className="px-2.5 py-1 text-xs font-medium rounded-md bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:hover:bg-orange-900/50 transition-colors whitespace-nowrap"
+                        >
+                          🔧 Maintenance
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -164,9 +209,9 @@ export function PaperDashboard() {
           <div className="p-12 text-center">
             <Factory className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
             <p className="text-sm text-gray-500 dark:text-gray-400">No machines registered yet</p>
-            <Link href="/paper/machines/new" className="text-xs text-emerald-600 hover:underline mt-2 inline-block">
+            <button onClick={() => setShowAddMachine(true)} className="text-xs text-emerald-600 hover:underline mt-2 inline-block">
               Register your first machine
-            </Link>
+            </button>
           </div>
         )}
       </div>

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import {
   FileText, PlusCircle, Search,
 } from 'lucide-react';
+import { CreateBillModal } from './CreateBillModal';
 import {
   formatCurrency, formatDate, getBillStatusConfig,
   industryConfig,
@@ -56,6 +57,7 @@ export function BillsList({ companyId }: BillsListProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [industryFilter, setIndustryFilter] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const { data: bills, isLoading } = useQuery({
     queryKey: ['bills', statusFilter, industryFilter, search],
@@ -79,13 +81,13 @@ export function BillsList({ companyId }: BillsListProps) {
             {totalBills} bills · Outstanding: {formatCurrency(totalOutstanding)}
           </p>
         </div>
-        <Link
-          href="/bills/new"
-          className="flex items-center gap-1.5 px-4 py-2 bg-brand-navy-900 hover:bg-brand-navy-800 text-white rounded-lg text-sm font-medium transition-colors"
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#142B45] hover:bg-[#1a3659] text-white rounded-lg text-sm font-medium transition-colors"
         >
           <PlusCircle className="w-4 h-4" />
-          New Bill
-        </Link>
+          Create Bill
+        </button>
       </div>
 
       {/* Filters */}
@@ -218,12 +220,17 @@ export function BillsList({ companyId }: BillsListProps) {
           <div className="p-12 text-center">
             <FileText className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
             <p className="text-sm text-gray-500 dark:text-gray-400">No bills found</p>
-            <Link href="/bills/new" className="text-xs text-brand-navy-600 hover:underline mt-2 inline-block">
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="text-xs text-[#142B45] dark:text-blue-400 hover:underline mt-2 inline-block"
+            >
               Create your first bill
-            </Link>
+            </button>
           </div>
         )}
       </div>
+
+      <CreateBillModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} />
     </div>
   );
 }
