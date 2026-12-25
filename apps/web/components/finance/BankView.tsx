@@ -1,14 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { Landmark, Banknote, Building2 } from 'lucide-react';
+import { Landmark, Banknote, Building2, PlusCircle } from 'lucide-react';
 import { formatCurrency, cn } from '@/lib/utils';
+import { AddBankAccountModal } from './AddBankAccountModal';
 
 export function BankView() {
+  const [showAddModal, setShowAddModal] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ['finance-accounts'],
-    queryFn: () => api.get<any>('/api/v1/finance/accounts'),
+    queryFn: () => api.get<any>('/api/v1/finance/bank-accounts'),
   });
 
   const accounts: any[] = Array.isArray(data) ? data : (data as any)?.data || [];
@@ -24,14 +27,23 @@ export function BankView() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <Landmark className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bank & Cash Accounts</h1>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <Landmark className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bank & Cash Accounts</h1>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Overview of all cash and bank account balances
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Overview of all cash and bank account balances
-        </p>
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#142B45] hover:bg-[#1a3659] text-white rounded-lg text-sm font-medium transition-colors"
+        >
+          <PlusCircle className="w-4 h-4" />
+          Add Account
+        </button>
       </div>
 
       {/* Total Balance Banner */}
@@ -97,10 +109,18 @@ export function BankView() {
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-12 text-center">
               <Landmark className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
               <p className="text-sm text-gray-500 dark:text-gray-400">No accounts found.</p>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="text-xs text-[#142B45] dark:text-blue-400 hover:underline mt-2 inline-block"
+              >
+                Add your first bank account
+              </button>
             </div>
           )}
         </>
       )}
+
+      <AddBankAccountModal isOpen={showAddModal} onClose={() => setShowAddModal(false)} />
     </div>
   );
 }

@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { CreditCard, CheckCircle, XCircle } from 'lucide-react';
+import { CreditCard, CheckCircle, XCircle, PlusCircle } from 'lucide-react';
 import { formatCurrency, formatDate, getPaymentStatusConfig, cn } from '@/lib/utils';
+import { CreatePaymentModal } from './CreatePaymentModal';
 
 type PaymentFilter = 'all' | 'pending_approval' | 'approved' | 'paid';
 
@@ -22,6 +23,7 @@ const paymentTypeBadge: Record<string, string> = {
 
 export function PaymentsView() {
   const [activeFilter, setActiveFilter] = useState<PaymentFilter>('all');
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
@@ -46,14 +48,23 @@ export function PaymentsView() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <CreditCard className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Payments</h1>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <CreditCard className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Payments</h1>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Manage outgoing and incoming payments, approve pending requests
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Manage outgoing and incoming payments, approve pending requests
-        </p>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#142B45] hover:bg-[#1a3659] text-white rounded-lg text-sm font-medium transition-colors"
+        >
+          <PlusCircle className="w-4 h-4" />
+          New Payment
+        </button>
       </div>
 
       {/* Filter Tabs */}
@@ -166,9 +177,17 @@ export function PaymentsView() {
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {activeFilter !== 'all' ? `No ${activeFilter.replace('_', ' ')} payments.` : 'No payments found.'}
             </p>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="text-xs text-[#142B45] dark:text-blue-400 hover:underline mt-2 inline-block"
+            >
+              Record a payment
+            </button>
           </div>
         )}
       </div>
+
+      <CreatePaymentModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} />
     </div>
   );
 }
