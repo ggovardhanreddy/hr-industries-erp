@@ -28,6 +28,12 @@ import schedulesRoutes from './routes/schedules';
 import notificationsRoutes from './routes/notifications';
 // Journal / photos / ear-tag history (migration 0009)
 import journalRoutes from './routes/journal';
+import purchasingRoutes from './routes/purchasing';
+import salesRoutes from './routes/sales';
+import facilitiesRoutes from './routes/facilities';
+import searchRoutes from './routes/search';
+import breedingRoutes from './routes/breeding';
+import backupRoutes from './routes/backup';
 
 const app = new Hono<Env>();
 
@@ -114,6 +120,13 @@ app.route('/api/v1/notifications', notificationsRoutes);
 app.route('/api/v1/closing', closingRoutes);
 // Journal / notes / ear-tag history (migration 0009)
 app.route('/api/v1/journal', journalRoutes);
+// Purchasing, sales, facilities, search, breeding, backups (migration 0010)
+app.route('/api/v1/purchasing', purchasingRoutes);
+app.route('/api/v1/sales', salesRoutes);
+app.route('/api/v1/facilities', facilitiesRoutes);
+app.route('/api/v1/search', searchRoutes);
+app.route('/api/v1/breeding', breedingRoutes);
+app.route('/api/v1/backups', backupRoutes);
 
 export default {
   fetch: app.fetch,

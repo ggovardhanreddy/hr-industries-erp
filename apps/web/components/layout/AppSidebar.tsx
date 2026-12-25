@@ -31,6 +31,12 @@ import {
   Wheat,
   Sparkles,
   Recycle,
+  Search,
+  ShoppingCart,
+  Droplets,
+  Baby,
+  CalendarCheck,
+  DatabaseBackup,
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { useRouter } from 'next/navigation';
@@ -51,6 +57,11 @@ const navItems: NavItem[] = [
   { label: 'Feed', href: '/feed', icon: Wheat, industry: 'dairy-ops' },
   { label: 'Cleaning', href: '/cleaning', icon: Sparkles, industry: 'dairy-ops' },
   { label: 'Dung', href: '/dung', icon: Recycle, industry: 'dairy-ops' },
+  { label: 'Milk Sales', href: '/milk-sales', icon: Milk, industry: 'dairy-ops' },
+  { label: 'Breeding', href: '/breeding', icon: Baby, industry: 'dairy-ops' },
+  { label: 'Water & Facilities', href: '/facilities', icon: Droplets, industry: 'dairy-ops' },
+  { label: 'Purchasing', href: '/purchasing', icon: ShoppingCart, industry: 'dairy-ops' },
+  { label: 'Daily Closing', href: '/closing', icon: CalendarCheck, industry: 'dairy-ops' },
   { label: 'Health Centre', href: '/health', icon: HeartPulse, industry: 'dairy' },
   { label: 'Poultry', href: '/poultry', icon: Bird, industry: 'poultry' },
   { label: 'Paper Industry', href: '/paper', icon: Factory, industry: 'paper' },
@@ -66,7 +77,9 @@ const navItems: NavItem[] = [
   { label: 'Pending Works', href: '/tasks', icon: ClipboardList },
   { label: 'Reports', href: '/reports', icon: BarChart3 },
   { label: 'Documents', href: '/documents', icon: FolderOpen },
+  { label: 'Search', href: '/search', icon: Search },
   { label: 'Notifications', href: '/notifications', icon: Bell },
+  { label: 'Backups', href: '/backups', icon: DatabaseBackup },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
