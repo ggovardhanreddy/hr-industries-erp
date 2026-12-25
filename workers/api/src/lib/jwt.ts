@@ -3,7 +3,7 @@
  * HS256 JWT sign/verify + PBKDF2 password hashing
  */
 
-function base64urlEncode(data: ArrayBuffer): string {
+function base64urlEncode(data: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...new Uint8Array(data)))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
