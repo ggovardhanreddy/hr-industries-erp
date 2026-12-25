@@ -44,8 +44,8 @@ notifications.get('/unread-count', async (c) => {
 
 notifications.patch('/:id/read', async (c) => {
   try {
-    const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id'); const ts = now();
-    const result = await db.prepare(`UPDATE notification_events SET status = 'read', sent_at = ? WHERE id = ? AND company_id = ?`).bind(ts, id, user.company_id).run();
+    const user = c.get('user'); const db = c.env.DB; const ts = now();
+    const result = await db.prepare(`UPDATE notification_events SET status = 'read', sent_at = ? WHERE id = ? AND company_id = ?`).bind(ts, c.req.param('id'), user.company_id).run();
     if (!result.meta?.changes || result.meta.changes === 0) return c.json({ success: false, error: 'Notification not found' }, 404);
     return c.json({ success: true, message: 'Marked as read' });
   } catch (err) { return c.json({ success: false, error: 'Failed to mark as read' }, 500); }
@@ -55,7 +55,7 @@ notifications.patch('/read-all', async (c) => {
   try {
     const user = c.get('user'); const db = c.env.DB; const ts = now();
     const result = await db.prepare(`UPDATE notification_events SET status = 'read', sent_at = ? WHERE company_id = ? AND status IN ('pending', 'sent')`).bind(ts, user.company_id).run();
-    return c.json({ success: true, message: 'All notifications marked as read', updated: result.meta?.changes ?? 0 });
+    return c.json({ success: true, updated: result.meta?.changes ?? 0 });
   } catch (err) { return c.json({ success: false, error: 'Failed to mark all as read' }, 500); }
 });
 
@@ -104,8 +104,7 @@ notifications.patch('/preferences', async (c) => {
       vals.push(existing.id, user.company_id);
       await db.prepare(`UPDATE notification_preferences SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`).bind(...vals).run();
     } else {
-      await db.prepare(`INSERT INTO notification_preferences (id, company_id, user_id, event_type, in_app, web_push, fcm, email, advance_minutes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(id, user.company_id, user.id, d.event_type, d.in_app != null ? (d.in_app ? 1 : 0) : 1, d.web_push != null ? (d.web_push ? 1 : 0) : 1, d.fcm != null ? (d.fcm ? 1 : 0) : 1, d.email != null ? (d.email ? 1 : 0) : 0, d.advance_minutes ?? 15, ts, ts).run();
+      await db.prepare(`INSERT INTO notification_preferences (id, company_id, user_id, event_type, in_app, web_push, fcm, email, advance_minutes, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.company_id, user.id, d.event_type, d.in_app != null ? (d.in_app ? 1 : 0) : 1, d.web_push != null ? (d.web_push ? 1 : 0) : 1, d.fcm != null ? (d.fcm ? 1 : 0) : 1, d.email != null ? (d.email ? 1 : 0) : 0, d.advance_minutes ?? 15, ts, ts).run();
     }
     return c.json({ success: true, data: await db.prepare(`SELECT * FROM notification_preferences WHERE user_id = ? AND company_id = ? AND event_type = ?`).bind(user.id, user.company_id, d.event_type).first() });
   } catch (err) { return c.json({ success: false, error: 'Failed to update preferences' }, 500); }
@@ -116,11 +115,11 @@ notifications.post('/process-due', async (c) => {
     const user = c.get('user');
     if (user.role !== 'admin' && user.role !== 'owner') return c.json({ success: false, error: 'Forbidden' }, 403);
     const db = c.env.DB; const ts = now();
-    const due = await db.prepare(`SELECT * FROM notification_events WHERE status = 'pending' AND scheduled_for <= ? ORDER BY priority DESC, scheduled_for ASC LIMIT 200`).bind(ts).all<Record<string, unknown>>();
+    const due = await db.prepare(`SELECT * FROM notification_events WHERE status = 'pending' AND scheduled_for <= ? ORDER BY priority DESC LIMIT 200`).bind(ts).all<Record<string, unknown>>();
     if (due.results.length === 0) return c.json({ success: true, processed: 0 });
     const stmts = due.results.map(evt => db.prepare(`UPDATE notification_events SET status = 'sent', sent_at = ? WHERE id = ?`).bind(ts, evt.id as string));
     for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
-    return c.json({ success: true, processed: due.results.length, message: `Processed ${due.results.length} event(s)` });
+    return c.json({ success: true, processed: due.results.length });
   } catch (err) { return c.json({ success: false, error: 'Failed to process notifications' }, 500); }
 });
 

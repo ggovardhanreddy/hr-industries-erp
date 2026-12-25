@@ -85,9 +85,7 @@ schedules.post('/', async (c) => {
     const med = await db.prepare(`SELECT id FROM medicine_items WHERE id = ? AND company_id = ?`).bind(d.medicine_id, user.company_id).first();
     if (!med) return c.json({ success: false, error: 'Medicine not found' }, 404);
     const id = generateId(); const ts = now();
-    await db.prepare(
-      `INSERT INTO medicine_schedules (id, company_id, prescription_item_id, medicine_id, entity_type, entity_id, schedule_type, times_per_day, scheduled_times, dose_amount, dose_unit, route, start_date, end_date, total_doses, doses_given, doses_missed, status, instructions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).bind(id, user.company_id, d.prescription_item_id ?? null, d.medicine_id, d.entity_type, d.entity_id, d.schedule_type, d.times_per_day ?? d.scheduled_times.length, JSON.stringify(d.scheduled_times), d.dose_amount, d.dose_unit, d.route ?? null, d.start_date, d.end_date ?? null, d.total_doses ?? null, 0, 0, 'active', d.instructions ?? null, ts, ts).run();
+    await db.prepare(`INSERT INTO medicine_schedules (id, company_id, prescription_item_id, medicine_id, entity_type, entity_id, schedule_type, times_per_day, scheduled_times, dose_amount, dose_unit, route, start_date, end_date, total_doses, doses_given, doses_missed, status, instructions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, user.company_id, d.prescription_item_id ?? null, d.medicine_id, d.entity_type, d.entity_id, d.schedule_type, d.times_per_day ?? d.scheduled_times.length, JSON.stringify(d.scheduled_times), d.dose_amount, d.dose_unit, d.route ?? null, d.start_date, d.end_date ?? null, d.total_doses ?? null, 0, 0, 'active', d.instructions ?? null, ts, ts).run();
     const schedule = await db.prepare(`SELECT * FROM medicine_schedules WHERE id = ?`).bind(id).first<MedicineScheduleRow>();
     if (schedule) await generateDoseLog(db, user.company_id, schedule);
     return c.json({ success: true, data: await db.prepare(`SELECT * FROM medicine_schedules WHERE id = ?`).bind(id).first() }, 201);
@@ -144,7 +142,7 @@ schedules.patch('/doses/:doseId/give', async (c) => {
     const d = parsed.data;
     const dose = await db.prepare(`SELECT * FROM medicine_dose_log WHERE id = ? AND company_id = ?`).bind(doseId, user.company_id).first<Record<string, unknown>>();
     if (!dose) return c.json({ success: false, error: 'Dose log entry not found' }, 404);
-    if (dose.status === 'given') return c.json({ success: false, error: 'Dose already marked as given (immutable)' }, 409);
+    if (dose.status === 'given') return c.json({ success: false, error: 'Dose already given (immutable)' }, 409);
     const ts = now(); const adminId = generateId();
     const scheduleId = dose.schedule_id as string; const medicineId = dose.medicine_id as string;
     const schedule = await db.prepare(`SELECT * FROM medicine_schedules WHERE id = ? AND company_id = ?`).bind(scheduleId, user.company_id).first<Record<string, unknown>>();
@@ -168,7 +166,7 @@ schedules.patch('/doses/:doseId/skip', async (c) => {
     const parsed = SkipDoseSchema.safeParse(await c.req.json());
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
     const dose = await db.prepare(`SELECT * FROM medicine_dose_log WHERE id = ? AND company_id = ?`).bind(doseId, user.company_id).first<Record<string, unknown>>();
-    if (!dose) return c.json({ success: false, error: 'Dose log entry not found' }, 404);
+    if (!dose) return c.json({ success: false, error: 'Dose not found' }, 404);
     if (dose.status === 'given') return c.json({ success: false, error: 'Cannot skip a given dose' }, 409);
     const ts = now();
     await db.batch([
@@ -183,7 +181,7 @@ schedules.patch('/doses/:doseId/miss', async (c) => {
   try {
     const user = c.get('user'); const db = c.env.DB; const doseId = c.req.param('doseId');
     const dose = await db.prepare(`SELECT * FROM medicine_dose_log WHERE id = ? AND company_id = ?`).bind(doseId, user.company_id).first<Record<string, unknown>>();
-    if (!dose) return c.json({ success: false, error: 'Dose log entry not found' }, 404);
+    if (!dose) return c.json({ success: false, error: 'Dose not found' }, 404);
     if (dose.status === 'given') return c.json({ success: false, error: 'Cannot mark given dose as missed' }, 409);
     const ts = now();
     await db.batch([
