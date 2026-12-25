@@ -26,6 +26,8 @@ import closingRoutes from './routes/closing';
 import healthRoutes from './routes/health';
 import schedulesRoutes from './routes/schedules';
 import notificationsRoutes from './routes/notifications';
+// Journal / photos / ear-tag history (migration 0009)
+import journalRoutes from './routes/journal';
 
 const app = new Hono<Env>();
 

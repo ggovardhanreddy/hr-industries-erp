@@ -21,13 +21,48 @@ const UploadRequestSchema = z.object({
   description: z.string().optional(),
 });
 
-/** POST /upload — returns R2 presigned upload URL */
+/** POST /upload — direct multipart/form-data OR presigned JSON */
 documents.post('/upload', async (c) => {
   try {
     const user = c.get('user');
     const db = c.env.DB;
     const storage = c.env.STORAGE;
 
+    // ── Handle multipart/form-data (browser direct upload) ─────────────────
+    const contentType = c.req.header('content-type') ?? '';
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await c.req.formData();
+      const file = formData.get('file') as File | null;
+      const entityType = (formData.get('entity_type') as string) || 'general';
+      const entityId = (formData.get('entity_id') as string) || '';
+
+      if (!file || !(file instanceof File)) {
+        return c.json({ success: false, error: 'No file provided' }, 400);
+      }
+      const allowedTypes = ['image/jpeg','image/png','image/webp','image/gif','application/pdf','audio/mpeg','audio/mp4','video/mp4','video/quicktime'];
+      if (!allowedTypes.includes(file.type)) {
+        return c.json({ success: false, error: 'File type not allowed' }, 400);
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        return c.json({ success: false, error: 'File exceeds 10MB limit' }, 400);
+      }
+      const ext = file.name.split('.').pop() || 'bin';
+      const key = `${user.company_id}/${entityType}/${entityId}/${Date.now()}-${generateId().slice(0, 8)}.${ext}`;
+      await storage.put(key, await file.arrayBuffer(), {
+        httpMetadata: { contentType: file.type },
+        customMetadata: { uploaded_by: user.id, entity_type: entityType, entity_id: entityId, original_name: file.name },
+      });
+      const url = `https://storage.hrgroups.com/${key}`;
+      const docId = generateId();
+      const ts = now();
+      await db.prepare(
+        `INSERT INTO documents (id, company_id, entity_type, entity_id, file_name, file_type, file_size, storage_key, url, uploaded_by, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+      ).bind(docId, user.company_id, entityType, entityId, file.name, file.type, file.size, key, url, user.id, ts).run();
+      return c.json({ success: true, data: { id: docId, url, key, file_name: file.name, file_type: file.type } });
+    }
+
+    // ── Existing JSON body / presigned upload flow ─────────────────────────
     const body = await c.req.json();
     const parsed = UploadRequestSchema.safeParse(body);
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);

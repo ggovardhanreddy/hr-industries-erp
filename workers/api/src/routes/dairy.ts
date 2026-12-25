@@ -204,6 +204,12 @@ dairy.get('/cows/:id', async (c) => {
         .bind(user.company_id, cowId),
     ]);
 
+    // Active withholding
+    const withholding = await db
+      .prepare(`SELECT * FROM milk_withholding WHERE cow_id = ? AND status = 'active' LIMIT 1`)
+      .bind(cowId)
+      .first<Record<string, unknown>>();
+
     return c.json({
       success: true,
       data: {
@@ -212,6 +218,8 @@ dairy.get('/cows/:id', async (c) => {
         active_prescription_count: (activePrescriptions.results[0]?.count as number) ?? 0,
         next_medicine_due: nextMed.results[0] ?? null,
         calf_count: (calfCount.results[0]?.count as number) ?? 0,
+        withholding_active: !!withholding,
+        withholding: withholding ?? null,
       },
     });
   } catch (err) {
@@ -502,6 +510,192 @@ dairy.get('/milk/summary', async (c) => {
     return c.json({ success: true, data: rows.results });
   } catch (err) {
     return c.json({ success: false, error: 'Failed to fetch milk summary' }, 500);
+  }
+});
+
+// ── Ear-Tag History (Cows) ────────────────────────────────────────────────────
+
+const EarTagSchema = z.object({
+  ear_tag: z.string().min(1),
+  assigned_date: z.string(),
+  reason: z.enum(['tag_lost', 'tag_replaced', 'initial_assignment']).optional().default('tag_replaced'),
+});
+
+dairy.get('/cows/:id/ear-tags', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const cowId = c.req.param('id');
+    const rows = await db
+      .prepare(`SELECT * FROM ear_tag_history WHERE company_id = ? AND entity_type = 'cow' AND entity_id = ? ORDER BY assigned_date DESC`)
+      .bind(user.company_id, cowId)
+      .all<Record<string, unknown>>();
+    return c.json({ success: true, data: rows.results });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to fetch ear-tag history' }, 500);
+  }
+});
+
+dairy.post('/cows/:id/ear-tags', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const cowId = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = EarTagSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    const d = parsed.data;
+    const id = generateId();
+    const ts = now();
+    // Retire previous tag
+    await db.prepare(`UPDATE ear_tag_history SET retired_date = ? WHERE company_id = ? AND entity_type = 'cow' AND entity_id = ? AND retired_date IS NULL`).bind(d.assigned_date, user.company_id, cowId).run();
+    // Insert new record
+    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'cow', cowId, d.ear_tag, d.assigned_date, d.reason, user.id).run();
+    // Update cow table
+    await db.prepare(`UPDATE cows SET ear_tag = ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(d.ear_tag, ts, cowId, user.company_id).run();
+    const row = await db.prepare(`SELECT * FROM ear_tag_history WHERE id = ?`).bind(id).first();
+    return c.json({ success: true, data: row }, 201);
+  } catch (err) {
+    console.error('POST /cows/:id/ear-tags error:', err);
+    return c.json({ success: false, error: 'Failed to assign ear tag' }, 500);
+  }
+});
+
+// ── Ear-Tag History (Calves) ──────────────────────────────────────────────────
+
+dairy.get('/calves/:id/ear-tags', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const calfId = c.req.param('id');
+    const rows = await db
+      .prepare(`SELECT * FROM ear_tag_history WHERE company_id = ? AND entity_type = 'calf' AND entity_id = ? ORDER BY assigned_date DESC`)
+      .bind(user.company_id, calfId)
+      .all<Record<string, unknown>>();
+    return c.json({ success: true, data: rows.results });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to fetch ear-tag history' }, 500);
+  }
+});
+
+dairy.post('/calves/:id/ear-tags', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const calfId = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = EarTagSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    const d = parsed.data;
+    const id = generateId();
+    const ts = now();
+    await db.prepare(`UPDATE ear_tag_history SET retired_date = ? WHERE company_id = ? AND entity_type = 'calf' AND entity_id = ? AND retired_date IS NULL`).bind(d.assigned_date, user.company_id, calfId).run();
+    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'calf', calfId, d.ear_tag, d.assigned_date, d.reason, user.id).run();
+    await db.prepare(`UPDATE calves SET ear_tag = ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(d.ear_tag, ts, calfId, user.company_id).run();
+    const row = await db.prepare(`SELECT * FROM ear_tag_history WHERE id = ?`).bind(id).first();
+    return c.json({ success: true, data: row }, 201);
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to assign ear tag' }, 500);
+  }
+});
+
+// ── Milk Withholding ──────────────────────────────────────────────────────────
+
+const WithholdingSchema = z.object({
+  medicine_name: z.string().min(1),
+  withholding_days: z.number().int().positive(),
+  start_date: z.string(),
+  prescription_id: z.string().optional(),
+  medicine_id: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+const WithholdingReleaseSchema = z.object({
+  actual_release_date: z.string(),
+  released_by: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+dairy.get('/cows/:id/withholding', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const cowId = c.req.param('id');
+    const rows = await db
+      .prepare(`SELECT * FROM milk_withholding WHERE company_id = ? AND cow_id = ? ORDER BY start_date DESC`)
+      .bind(user.company_id, cowId)
+      .all<Record<string, unknown>>();
+    return c.json({ success: true, data: rows.results });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to fetch withholding records' }, 500);
+  }
+});
+
+dairy.post('/cows/:id/withholding', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const cowId = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = WithholdingSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    const d = parsed.data;
+    const id = generateId();
+    const ts = now();
+    // Calculate release date
+    const startDate = new Date(d.start_date);
+    startDate.setDate(startDate.getDate() + d.withholding_days);
+    const releaseDate = startDate.toISOString().split('T')[0];
+    await db.prepare(
+      `INSERT INTO milk_withholding (id, company_id, cow_id, medicine_name, withholding_days, start_date, release_date, prescription_id, medicine_id, notes, status, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).bind(id, user.company_id, cowId, d.medicine_name, d.withholding_days, d.start_date, releaseDate, d.prescription_id ?? null, d.medicine_id ?? null, d.notes ?? null, 'active', ts).run();
+    // Mark cow withholding active
+    await db.prepare(`UPDATE cows SET withholding_active = 1, updated_at = ? WHERE id = ? AND company_id = ?`).bind(ts, cowId, user.company_id).run();
+    const row = await db.prepare(`SELECT * FROM milk_withholding WHERE id = ?`).bind(id).first();
+    return c.json({ success: true, data: row }, 201);
+  } catch (err) {
+    console.error('POST /cows/:id/withholding error:', err);
+    return c.json({ success: false, error: 'Failed to create withholding record' }, 500);
+  }
+});
+
+dairy.patch('/withholding/:id/release', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const withholdingId = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = WithholdingReleaseSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    const d = parsed.data;
+    const ts = now();
+    const record = await db.prepare(`SELECT cow_id FROM milk_withholding WHERE id = ? AND company_id = ?`).bind(withholdingId, user.company_id).first<{ cow_id: string }>();
+    if (!record) return c.json({ success: false, error: 'Withholding record not found' }, 404);
+    await db.prepare(`UPDATE milk_withholding SET status='released', actual_release_date=?, released_by=?, notes=?, updated_at=? WHERE id=? AND company_id=?`).bind(d.actual_release_date, d.released_by ?? null, d.notes ?? null, ts, withholdingId, user.company_id).run();
+    // Check remaining active withholding
+    const remaining = await db.prepare(`SELECT COUNT(*) AS count FROM milk_withholding WHERE cow_id=? AND status='active' AND id!=?`).bind(record.cow_id, withholdingId).first<{ count: number }>();
+    if (!remaining?.count) {
+      await db.prepare(`UPDATE cows SET withholding_active=0, updated_at=? WHERE id=? AND company_id=?`).bind(ts, record.cow_id, user.company_id).run();
+    }
+    const row = await db.prepare(`SELECT * FROM milk_withholding WHERE id=?`).bind(withholdingId).first();
+    return c.json({ success: true, data: row });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to release withholding' }, 500);
+  }
+});
+
+dairy.get('/withholding/active', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const rows = await db
+      .prepare(`SELECT mw.*, c.name AS cow_name, c.cow_id AS cow_code, c.ear_tag FROM milk_withholding mw LEFT JOIN cows c ON c.id = mw.cow_id WHERE mw.company_id = ? AND mw.status = 'active' ORDER BY mw.release_date ASC`)
+      .bind(user.company_id)
+      .all<Record<string, unknown>>();
+    return c.json({ success: true, data: rows.results });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to fetch active withholding' }, 500);
   }
 });
 
