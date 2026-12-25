@@ -1,8 +1,7 @@
 -- ============================================================
--- Migration 0006: Update all user passwords to PASSWORD_REMOVED
--- Unconditional UPDATE — replaces whatever hash is currently stored
+-- HR Industries ERP — D1 SQLite
+-- Migration 0006: (Retired — passwords not stored in repo)
 -- ============================================================
-
-UPDATE users SET password_hash = 'HASH_REMOVED', updated_at = datetime('now') WHERE id = 'user-hemanth-001';
-UPDATE users SET password_hash = 'HASH_REMOVED', updated_at = datetime('now') WHERE id = 'user-lohitha-002';
-UPDATE users SET password_hash = 'HASH_REMOVED', updated_at = datetime('now') WHERE id = 'user-govardhan-003';
+-- Password hashes are managed outside of version control.
+-- Use the change-password API or D1 console to update passwords.
+-- ============================================================

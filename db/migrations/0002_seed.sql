@@ -35,7 +35,8 @@ INSERT OR IGNORE INTO companies (
 -- ============================================================
 -- USERS
 -- ============================================================
--- Password hashes: placeholder 'CHANGE_ME' — replace before prod
+-- Passwords are NOT seeded here. Set them after deployment via:
+--   POST /api/v1/auth/change-password  or  Cloudflare D1 console
 INSERT OR IGNORE INTO users (id, email, password_hash, full_name, created_at, updated_at)
 VALUES
   ('user-hemanth-001',   'hemanth@hrgroups.com',   'CHANGE_ME', 'Hemanth Reddy',   datetime('now'), datetime('now')),
