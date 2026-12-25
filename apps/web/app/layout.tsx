@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: 'Complete ERP platform for HR Farms, Poultry and Paper Industry',
   keywords: ['ERP', 'dairy', 'poultry', 'paper industry', 'accounting', 'HR Industries'],
   authors: [{ name: 'HR Industries' }],
-  robots: 'noindex, nofollow', // Private business app
+  robots: 'index, follow',
 };
 
 export default function RootLayout({

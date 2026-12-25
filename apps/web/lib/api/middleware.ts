@@ -17,6 +17,18 @@ function isTokenAlive(token: string): boolean {
   }
 }
 
+/**
+ * Public marketing routes — no auth required.
+ * Matches exact paths or prefixes (e.g. /about, /about/anything).
+ */
+const PUBLIC_PATHS = ['/', '/about', '/farm', '/operations', '/contact'];
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_PATHS.includes(pathname)) return true;
+  // Allow sub-paths of public marketing pages
+  return PUBLIC_PATHS.slice(1).some((p) => pathname.startsWith(p + '/'));
+}
+
 /** JWT cookie auth guard */
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -28,6 +40,11 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/favicon') ||
     /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
   ) {
+    return NextResponse.next();
+  }
+
+  // ── Public marketing pages — always accessible without auth ──
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
