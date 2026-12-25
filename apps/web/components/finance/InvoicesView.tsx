@@ -1,11 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { FileText } from 'lucide-react';
+import { FileText, PlusCircle } from 'lucide-react';
 import { formatCurrency, formatDate, getBillStatusConfig, cn, industryConfig } from '@/lib/utils';
+import { CreateInvoiceModal } from './CreateInvoiceModal';
 
 export function InvoicesView() {
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ['finance-invoices'],
     queryFn: () => api.get<any>('/api/v1/finance/invoices'),
@@ -31,6 +34,13 @@ export function InvoicesView() {
             {invoices.length} invoices · Outstanding: {formatCurrency(totalOutstanding)}
           </p>
         </div>
+        <button
+          onClick={() => setShowCreateModal(true)}
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#176B4A] hover:bg-[#1a7a56] text-white rounded-lg text-sm font-medium transition-colors"
+        >
+          <PlusCircle className="w-4 h-4" />
+          Create Invoice
+        </button>
       </div>
 
       {/* Table */}
@@ -123,9 +133,17 @@ export function InvoicesView() {
           <div className="p-12 text-center">
             <FileText className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
             <p className="text-sm text-gray-500 dark:text-gray-400">No invoices found.</p>
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="text-xs text-[#176B4A] dark:text-green-400 hover:underline mt-2 inline-block"
+            >
+              Create your first invoice
+            </button>
           </div>
         )}
       </div>
+
+      <CreateInvoiceModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} />
     </div>
   );
 }
