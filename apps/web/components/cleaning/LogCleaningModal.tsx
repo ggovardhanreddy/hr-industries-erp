@@ -25,6 +25,7 @@ export function LogCleaningModal({ onClose }: { onClose: () => void }) {
     setLoading(true); setError('');
     try {
       await api.post('/api/v1/cleaning/logs', {
+<<<<<<< HEAD
         task_type: form.task_type,
         entity_label: form.entity_label || null,
         date: form.date,
@@ -35,6 +36,13 @@ export function LogCleaningModal({ onClose }: { onClose: () => void }) {
         materials_used: form.materials_used || null,
         notes: form.notes || null,
         status: derivedStatus,
+=======
+        task_type: form.task_type, entity_label: form.entity_label || null,
+        date: form.date, scheduled_time: form.scheduled_time || null,
+        actual_start: form.actual_start || null, actual_finish: form.actual_finish || null,
+        worker_name: form.worker_name || null, materials_used: form.materials_used || null,
+        notes: form.notes || null, status: derivedStatus,
+>>>>>>> feature/journal-photos-eartag
       });
       onClose();
     } catch (err: any) {
@@ -99,6 +107,7 @@ export function LogCleaningModal({ onClose }: { onClose: () => void }) {
               <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 resize-none" />
             </div>
+<<<<<<< HEAD
             <div className="col-span-2">
               <div className="flex items-center gap-2 text-xs text-gray-500">
                 <span>Auto-status:</span>
@@ -106,6 +115,12 @@ export function LogCleaningModal({ onClose }: { onClose: () => void }) {
                   {derivedStatus.replace(/_/g, ' ')}
                 </span>
               </div>
+=======
+            <div className="col-span-2 text-xs text-gray-500">
+              Auto-status: <span className={\`font-medium \${derivedStatus === 'completed' ? 'text-green-600' : derivedStatus === 'in_progress' ? 'text-blue-600' : 'text-amber-600'}\`}>
+                {derivedStatus.replace(/_/g, ' ')}
+              </span>
+>>>>>>> feature/journal-photos-eartag
             </div>
           </div>
           <div className="flex gap-3 pt-2">

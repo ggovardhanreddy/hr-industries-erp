@@ -16,8 +16,12 @@ export function RecordDungSaleModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
 
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+<<<<<<< HEAD
   const total = form.quantity && form.rate_per_kg
     ? Number(form.quantity) * Number(form.rate_per_kg) : null;
+=======
+  const total = form.quantity && form.rate_per_kg ? Number(form.quantity) * Number(form.rate_per_kg) : null;
+>>>>>>> feature/journal-photos-eartag
   const fmtCur = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(n);
 
   const submit = async (e: React.FormEvent) => {
@@ -27,6 +31,7 @@ export function RecordDungSaleModal({ onClose }: { onClose: () => void }) {
     setLoading(true); setError('');
     try {
       await api.post('/api/v1/dung/sales', {
+<<<<<<< HEAD
         sale_date: form.sale_date,
         customer_name: form.customer_name,
         quantity: Number(form.quantity),
@@ -34,6 +39,12 @@ export function RecordDungSaleModal({ onClose }: { onClose: () => void }) {
         rate_per_kg: form.rate_per_kg ? Number(form.rate_per_kg) : null,
         total_amount: total,
         notes: form.notes || null,
+=======
+        sale_date: form.sale_date, customer_name: form.customer_name,
+        quantity: Number(form.quantity), unit: form.unit,
+        rate_per_kg: form.rate_per_kg ? Number(form.rate_per_kg) : null,
+        total_amount: total, notes: form.notes || null,
+>>>>>>> feature/journal-photos-eartag
       });
       onClose();
     } catch (err: any) {
@@ -74,7 +85,11 @@ export function RecordDungSaleModal({ onClose }: { onClose: () => void }) {
               </select>
             </div>
             <div>
+<<<<<<< HEAD
               <label className="block text-xs font-medium text-gray-600 mb-1">Rate per kg (₹)</label>
+=======
+              <label className="block text-xs font-medium text-gray-600 mb-1">Rate per kg (Rs.)</label>
+>>>>>>> feature/journal-photos-eartag
               <input type="number" min="0" step="0.01" value={form.rate_per_kg} onChange={e => set('rate_per_kg', e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2" />
             </div>
@@ -95,7 +110,11 @@ export function RecordDungSaleModal({ onClose }: { onClose: () => void }) {
             <button type="submit" disabled={loading}
               className="flex-1 px-4 py-2 rounded-lg text-white text-sm font-medium disabled:opacity-60"
               style={{ backgroundColor: '#176B4A' }}>
+<<<<<<< HEAD
               {loading ? 'Saving…' : 'Record Sale'}
+=======
+              {loading ? 'Saving...' : 'Record Sale'}
+>>>>>>> feature/journal-photos-eartag
             </button>
           </div>
         </form>

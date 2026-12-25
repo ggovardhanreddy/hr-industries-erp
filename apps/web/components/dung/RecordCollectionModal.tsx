@@ -29,6 +29,7 @@ export function RecordCollectionModal({ onClose }: { onClose: () => void }) {
     setLoading(true); setError('');
     try {
       await api.post('/api/v1/dung/collections', {
+<<<<<<< HEAD
         date: form.date,
         time: form.time || null,
         source_type: form.source_type,
@@ -39,6 +40,13 @@ export function RecordCollectionModal({ onClose }: { onClose: () => void }) {
         storage_location: form.storage_location || null,
         processing_type: form.processing_type,
         notes: form.notes || null,
+=======
+        date: form.date, time: form.time || null,
+        source_type: form.source_type, source_label: form.source_label || null,
+        quantity: Number(form.quantity), unit: form.unit,
+        worker_name: form.worker_name || null, storage_location: form.storage_location || null,
+        processing_type: form.processing_type, notes: form.notes || null,
+>>>>>>> feature/journal-photos-eartag
       });
       onClose();
     } catch (err: any) {
@@ -118,7 +126,11 @@ export function RecordCollectionModal({ onClose }: { onClose: () => void }) {
             <button type="submit" disabled={loading}
               className="flex-1 px-4 py-2 rounded-lg text-white text-sm font-medium disabled:opacity-60"
               style={{ backgroundColor: '#176B4A' }}>
+<<<<<<< HEAD
               {loading ? 'Saving…' : 'Record Collection'}
+=======
+              {loading ? 'Saving...' : 'Record Collection'}
+>>>>>>> feature/journal-photos-eartag
             </button>
           </div>
         </form>

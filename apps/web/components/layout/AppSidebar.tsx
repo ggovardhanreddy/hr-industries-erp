@@ -26,6 +26,11 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  HeartPulse,
+  Pill,
+  Wheat,
+  Sparkles,
+  Recycle,
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { useRouter } from 'next/navigation';
@@ -36,12 +41,17 @@ interface NavItem {
   href: string;
   icon: React.ElementType;
   badge?: number;
-  industry?: 'dairy' | 'poultry' | 'paper';
+  industry?: 'dairy' | 'poultry' | 'paper' | 'dairy-ops';
 }
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Dairy – HR Farms', href: '/dairy', icon: Milk, industry: 'dairy' },
+  { label: 'Medicines', href: '/medicines', icon: Pill, industry: 'dairy-ops' },
+  { label: 'Feed', href: '/feed', icon: Wheat, industry: 'dairy-ops' },
+  { label: 'Cleaning', href: '/cleaning', icon: Sparkles, industry: 'dairy-ops' },
+  { label: 'Dung', href: '/dung', icon: Recycle, industry: 'dairy-ops' },
+  { label: 'Health Centre', href: '/health', icon: HeartPulse, industry: 'dairy' },
   { label: 'Poultry', href: '/poultry', icon: Bird, industry: 'poultry' },
   { label: 'Paper Industry', href: '/paper', icon: Factory, industry: 'paper' },
   { label: 'Finance', href: '/finance', icon: DollarSign },
@@ -64,6 +74,7 @@ const industryColors: Record<string, string> = {
   dairy: 'text-amber-400',
   poultry: 'text-purple-400',
   paper: 'text-emerald-400',
+  'dairy-ops': 'text-teal-400',
 };
 
 interface AppSidebarProps {

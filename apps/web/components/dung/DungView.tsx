@@ -47,19 +47,33 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
   const monthlyTotal = collections.reduce((s: number, c: any) => s + (c.quantity ?? 0), 0);
   const outstanding = sales.filter((s: any) => !s.payment_received).reduce((t: number, s: any) => t + (s.total_amount ?? 0), 0);
 
+<<<<<<< HEAD
   // Build monthly bar chart data from collections
   const monthBuckets: Record<string, number> = {};
   collections.forEach((c: any) => {
     if (!c.date) return;
     const mon = c.date.slice(0, 7); // "YYYY-MM"
+=======
+  const monthBuckets: Record<string, number> = {};
+  collections.forEach((c: any) => {
+    if (!c.date) return;
+    const mon = c.date.slice(0, 7);
+>>>>>>> feature/journal-photos-eartag
     monthBuckets[mon] = (monthBuckets[mon] ?? 0) + (c.quantity ?? 0);
   });
   const chartMonths = Object.keys(monthBuckets).sort().slice(-6);
   const maxVal = Math.max(1, ...chartMonths.map(m => monthBuckets[m]));
+<<<<<<< HEAD
 
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
+=======
+  const MONTH_NAMES = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  return (
+    <div className="p-6 space-y-6">
+>>>>>>> feature/journal-photos-eartag
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Recycle className="w-7 h-7" style={{ color: '#176B4A' }} />
@@ -79,7 +93,10 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
         </div>
       </div>
 
+<<<<<<< HEAD
       {/* Summary Cards */}
+=======
+>>>>>>> feature/journal-photos-eartag
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Total Collected (kg)', value: fmt(summary?.total_collected_kg ?? monthlyTotal), icon: Package, color: '#142B45' },
@@ -97,6 +114,7 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
         ))}
       </div>
 
+<<<<<<< HEAD
       {/* Tabs */}
       <div className="flex gap-1 border-b">
         {(['collections', 'sales', 'summary'] as const).map(t => (
@@ -110,6 +128,17 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
       </div>
 
       {/* Tab: Collections */}
+=======
+      <div className="flex gap-1 border-b">
+        {(['collections', 'sales', 'summary'] as const).map(t => (
+          <button key={t} onClick={() => setTab(t)}
+            className={\`px-4 py-2 text-sm font-medium capitalize border-b-2 transition-colors \${
+              tab === t ? 'border-green-700 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'
+            }\`}>{t}</button>
+        ))}
+      </div>
+
+>>>>>>> feature/journal-photos-eartag
       {tab === 'collections' && (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border overflow-hidden">
@@ -148,7 +177,10 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
         </div>
       )}
 
+<<<<<<< HEAD
       {/* Tab: Sales */}
+=======
+>>>>>>> feature/journal-photos-eartag
       {tab === 'sales' && (
         <div className="space-y-4">
           <div className="bg-white rounded-xl border overflow-hidden">
@@ -174,7 +206,11 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
                     <td className="px-4 py-3 text-right">{s.rate_per_kg ? fmtCur(s.rate_per_kg) : '—'}</td>
                     <td className="px-4 py-3 text-right font-semibold">{s.total_amount ? fmtCur(s.total_amount) : '—'}</td>
                     <td className="px-4 py-3 text-center">
+<<<<<<< HEAD
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${s.payment_received ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+=======
+                      <span className={\`text-xs px-2 py-1 rounded-full font-medium \${s.payment_received ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}\`}>
+>>>>>>> feature/journal-photos-eartag
                         {s.payment_received ? 'Yes' : 'Pending'}
                       </span>
                     </td>
@@ -192,10 +228,15 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
         </div>
       )}
 
+<<<<<<< HEAD
       {/* Tab: Summary (bar chart + revenue) */}
       {tab === 'summary' && (
         <div className="space-y-6">
           {/* Bar chart */}
+=======
+      {tab === 'summary' && (
+        <div className="space-y-6">
+>>>>>>> feature/journal-photos-eartag
           <div className="bg-white rounded-xl border p-6">
             <h3 className="font-semibold mb-4" style={{ color: '#142B45' }}>Monthly Collection (kg)</h3>
             {chartMonths.length === 0 ? (
@@ -205,6 +246,7 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
                 {chartMonths.map(mon => {
                   const val = monthBuckets[mon];
                   const pct = (val / maxVal) * 100;
+<<<<<<< HEAD
                   const label = mon.slice(5); // "MM"
                   const months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
                   const monthLabel = months[parseInt(label, 10)] ?? label;
@@ -212,6 +254,13 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
                     <div key={mon} className="flex flex-col items-center gap-1 flex-1">
                       <span className="text-xs text-gray-500 font-mono">{fmt(val)}</span>
                       <div className="w-full rounded-t-md" style={{ height: `${pct}%`, minHeight: 4, backgroundColor: '#176B4A' }} />
+=======
+                  const monthLabel = MONTH_NAMES[parseInt(mon.slice(5), 10)] ?? mon.slice(5);
+                  return (
+                    <div key={mon} className="flex flex-col items-center gap-1 flex-1">
+                      <span className="text-xs text-gray-500 font-mono">{fmt(val)}</span>
+                      <div className="w-full rounded-t-md" style={{ height: \`\${pct}%\`, minHeight: 4, backgroundColor: '#176B4A' }} />
+>>>>>>> feature/journal-photos-eartag
                       <span className="text-xs text-gray-500">{monthLabel}</span>
                     </div>
                   );
@@ -219,8 +268,11 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
               </div>
             )}
           </div>
+<<<<<<< HEAD
 
           {/* Revenue summary */}
+=======
+>>>>>>> feature/journal-photos-eartag
           <div className="bg-white rounded-xl border p-6">
             <h3 className="font-semibold mb-4" style={{ color: '#142B45' }}>Revenue Summary</h3>
             <div className="grid grid-cols-2 gap-4">
@@ -240,7 +292,10 @@ export function DungView({ initialSummary, initialCollections, initialSales }: D
         </div>
       )}
 
+<<<<<<< HEAD
       {/* Modals */}
+=======
+>>>>>>> feature/journal-photos-eartag
       {showCollection && <RecordCollectionModal onClose={() => { setShowCollection(false); refresh(); }} />}
       {showSale && <RecordDungSaleModal onClose={() => { setShowSale(false); refresh(); }} />}
     </div>
