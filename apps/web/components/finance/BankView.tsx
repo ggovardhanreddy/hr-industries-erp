@@ -1,14 +1,17 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { Landmark, Banknote, Building2 } from 'lucide-react';
+import { Landmark, Banknote, Building2, PlusCircle } from 'lucide-react';
+import { AddBankAccountModal } from './AddBankAccountModal';
 import { formatCurrency, cn } from '@/lib/utils';
 
 export function BankView() {
+  const [showAddModal, setShowAddModal] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ['finance-accounts'],
-    queryFn: () => api.get<any>('/api/v1/finance/accounts'),
+    queryFn: () => api.get<any>('/api/v1/finance/bank-accounts'),
   });
 
   const accounts: any[] = Array.isArray(data) ? data : (data as any)?.data || [];
@@ -97,10 +100,18 @@ export function BankView() {
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-12 text-center">
               <Landmark className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
               <p className="text-sm text-gray-500 dark:text-gray-400">No accounts found.</p>
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="text-xs text-[#142B45] dark:text-blue-400 hover:underline mt-2 inline-block"
+              >
+                Add your first bank account
+              </button>
             </div>
           )}
         </>
       )}
+
+      <AddBankAccountModal isOpen={showAddModal} onClose={() => setShowAddModal(false)} />
     </div>
   );
 }

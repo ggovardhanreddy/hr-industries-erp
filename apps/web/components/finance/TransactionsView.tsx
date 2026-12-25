@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { DollarSign, SendHorizonal } from 'lucide-react';
+import { DollarSign, SendHorizonal, TrendingUp, TrendingDown } from 'lucide-react';
+import { AddTransactionModal } from './AddTransactionModal';
 import { formatCurrency, formatDate, cn, industryConfig } from '@/lib/utils';
 
 type TxFilter = 'all' | 'draft' | 'posted';
@@ -21,6 +22,8 @@ const statusBadge: Record<string, string> = {
 
 export function TransactionsView() {
   const [activeFilter, setActiveFilter] = useState<TxFilter>('all');
+  const [showModal, setShowModal] = useState(false);
+  const [modalType, setModalType] = useState<'income' | 'expense'>('income');
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
@@ -45,14 +48,32 @@ export function TransactionsView() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <DollarSign className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Journal Entries</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <DollarSign className="w-6 h-6 text-[#142B45] dark:text-blue-300" />
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Income &amp; Expenses</h1>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Financial transactions and accounting entries
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Financial journal entries and accounting transactions
-        </p>
+        <div className="flex gap-2">
+          <button
+            onClick={() => { setModalType('income'); setShowModal(true); }}
+            className="flex items-center gap-1.5 px-4 py-2 bg-[#176B4A] hover:bg-[#1a7a56] text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            <TrendingUp className="w-4 h-4" />
+            Add Income
+          </button>
+          <button
+            onClick={() => { setModalType('expense'); setShowModal(true); }}
+            className="flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            <TrendingDown className="w-4 h-4" />
+            Add Expense
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs */}
@@ -162,11 +183,21 @@ export function TransactionsView() {
           <div className="p-12 text-center">
             <DollarSign className="w-10 h-10 text-gray-200 dark:text-gray-700 mx-auto mb-3" />
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              {activeFilter !== 'all' ? `No ${activeFilter} journal entries.` : 'No transactions found.'}
+              {activeFilter !== 'all' ? `No ${activeFilter} transactions.` : 'No transactions found.'}
             </p>
+            <div className="flex justify-center gap-3 mt-2">
+              <button onClick={() => { setModalType('income'); setShowModal(true); }} className="text-xs text-[#176B4A] dark:text-green-400 hover:underline">+ Add income</button>
+              <button onClick={() => { setModalType('expense'); setShowModal(true); }} className="text-xs text-red-600 dark:text-red-400 hover:underline">+ Add expense</button>
+            </div>
           </div>
         )}
       </div>
+
+      <AddTransactionModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        defaultType={modalType}
+      />
     </div>
   );
 }
