@@ -112,6 +112,8 @@ app.route('/api/v1/schedules', schedulesRoutes);
 app.route('/api/v1/notifications', notificationsRoutes);
 
 app.route('/api/v1/closing', closingRoutes);
+// Journal / notes / ear-tag history (migration 0009)
+app.route('/api/v1/journal', journalRoutes);
 
 export default {
   fetch: app.fetch,
