@@ -62,32 +62,6 @@ app.notFound((c) => {
   return c.json({ success: false, error: `Route not found: ${c.req.method} ${c.req.path}` }, 404);
 });
 
-// ── Demo mode: block ALL write operations (POST/PATCH/PUT/DELETE) ─────────────
-// Runs BEFORE per-route authMiddleware, so we inspect the raw Bearer token
-// directly — c.get('user') is not yet set at this point.
-app.use('/api/v1/*', async (c, next) => {
-  if (c.env.DEMO_MODE !== 'true') { await next(); return; }
-
-  const authHeader = c.req.header('Authorization');
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
-
-  if (
-    token === c.env.DEMO_TOKEN &&
-    c.req.method !== 'GET' &&
-    c.req.method !== 'OPTIONS'
-  ) {
-    return c.json(
-      {
-        success: false,
-        error: '🔒 Demo Mode — write operations are disabled. Sign in to make changes.',
-        demo: true,
-      },
-      403,
-    );
-  }
-  await next();
-});
-
 // ── Health check (no auth) ────────────────────────────────────────────────────
 app.get('/api/health', (c) => {
   return c.json({

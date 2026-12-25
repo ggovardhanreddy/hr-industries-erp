@@ -5,13 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 SITE_URL = "https://hrgroups.reddivaripalli.com"
-# JWT_SECRET is set as a Worker secret (not a plain var)
-
-# ── Demo mode ─────────────────────────────────────────────────────────────────
-# Set DEMO_MODE = "false" (and redeploy) to restore mandatory login.
-# DEMO_TOKEN grants READ-ONLY access only — writes are blocked at middleware level.
-DEMO_MODE  = "true"
-DEMO_TOKEN = "hrg-demo-ro-k9x2m5p8-2026"
+# JWT_SECRET is set as a Worker secret (wrangler secret put JWT_SECRET)
 
 workers_dev = true
 

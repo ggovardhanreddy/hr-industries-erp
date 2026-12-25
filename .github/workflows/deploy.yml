@@ -98,9 +98,6 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
-          # Demo mode: default OFF. Set GitHub secret NEXT_PUBLIC_DEMO_MODE=true to enable.
-          NEXT_PUBLIC_DEMO_MODE: ${{ secrets.NEXT_PUBLIC_DEMO_MODE || 'false' }}
-          NEXT_PUBLIC_DEMO_TOKEN: ${{ secrets.NEXT_PUBLIC_DEMO_TOKEN || '' }}
 
       - name: Install wrangler for deploy
         run: npm install -g wrangler
