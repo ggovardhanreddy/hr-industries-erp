@@ -1,6 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import Link from 'next/link';
 import {
@@ -8,6 +9,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { AddCowModal } from './AddCowModal';
+import { RecordMilkModal } from './RecordMilkModal';
 
 interface DairyDashboardProps {
   companyId?: string;
@@ -66,6 +69,10 @@ const cowStatusConfig: Record<string, { label: string; className: string }> = {
 };
 
 export function DairyDashboard({ companyId }: DairyDashboardProps) {
+  const queryClient = useQueryClient();
+  const [showAddCow, setShowAddCow] = useState(false);
+  const [recordMilkCow, setRecordMilkCow] = useState<{ id: string; name: string } | null>(null);
+
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['dairy-stats', companyId],
     queryFn: () => fetchDairyStats(),
@@ -97,19 +104,19 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
           </p>
         </div>
         <div className="flex gap-2">
+          <button
+            onClick={() => setShowAddCow(true)}
+            className="flex items-center gap-1.5 px-3 py-2 bg-[#176B4A] hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors"
+          >
+            <PlusCircle className="w-4 h-4" />
+            Add Cow
+          </button>
           <Link
             href="/dairy/milk/new"
             className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium transition-colors"
           >
             <Milk className="w-4 h-4" />
             Record Milk
-          </Link>
-          <Link
-            href="/dairy/cows/new"
-            className="flex items-center gap-1.5 px-3 py-2 bg-brand-navy-900 hover:bg-brand-navy-800 text-white rounded-lg text-sm font-medium transition-colors"
-          >
-            <PlusCircle className="w-4 h-4" />
-            Add Cow
           </Link>
         </div>
       </div>
@@ -180,9 +187,18 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             <h3 className="font-semibold text-gray-900 dark:text-white text-sm">
               Cows – Recent
             </h3>
-            <Link href="/dairy/cows" className="text-xs text-amber-600 hover:underline flex items-center gap-1">
-              View all <ChevronRight className="w-3 h-3" />
-            </Link>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowAddCow(true)}
+                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-white bg-[#176B4A] hover:bg-green-700 rounded-md transition-colors"
+              >
+                <PlusCircle className="w-3 h-3" />
+                Add Cow
+              </button>
+              <Link href="/dairy/cows" className="text-xs text-amber-600 hover:underline flex items-center gap-1">
+                View all <ChevronRight className="w-3 h-3" />
+              </Link>
+            </div>
           </div>
           {cowsLoading ? (
             <div className="p-4 space-y-3">
@@ -194,38 +210,53 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             <div className="divide-y divide-gray-50 dark:divide-gray-800">
               {cows.map((cow: any) => {
                 const statusCfg = cowStatusConfig[cow.status] || cowStatusConfig.active;
+                const cowDisplayName = cow.name || cow.cow_id || cow.id;
                 return (
-                  <Link
+                  <div
                     key={cow.id}
-                    href={`/dairy/cows/${cow.id}`}
                     className="flex items-center justify-between px-4 py-3 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-sm font-bold text-amber-700 dark:text-amber-400">
+                    <Link
+                      href={`/dairy/cows/${cow.id}`}
+                      className="flex items-center gap-3 flex-1 min-w-0"
+                    >
+                      <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-sm font-bold text-amber-700 dark:text-amber-400 flex-shrink-0">
                         {(cow.cow_id || cow.id).slice(-2)}
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {cow.name || cow.cow_id || cow.id}
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                          {cowDisplayName}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-400 truncate">
                           {cow.breed} · {cow.shed} · Lactation {cow.lactation_no}
                         </p>
                       </div>
+                    </Link>
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                      <button
+                        onClick={() => setRecordMilkCow({ id: cow.id, name: cowDisplayName })}
+                        className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-md transition-colors"
+                      >
+                        <Milk className="w-3 h-3" />
+                        Milk
+                      </button>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusCfg.className}`}>
+                        {statusCfg.label}
+                      </span>
                     </div>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusCfg.className}`}>
-                      {statusCfg.label}
-                    </span>
-                  </Link>
+                  </div>
                 );
               })}
             </div>
           ) : (
             <div className="p-8 text-center">
               <p className="text-sm text-gray-400 mb-2">No cows registered yet</p>
-              <Link href="/dairy/cows/new" className="text-xs text-amber-600 hover:underline">
+              <button
+                onClick={() => setShowAddCow(true)}
+                className="text-xs text-amber-600 hover:underline"
+              >
                 Register your first cow
-              </Link>
+              </button>
             </div>
           )}
         </div>
@@ -308,6 +339,18 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
           )}
         </div>
       </div>
+
+      {/* Modals */}
+      {showAddCow && (
+        <AddCowModal onClose={() => setShowAddCow(false)} />
+      )}
+      {recordMilkCow && (
+        <RecordMilkModal
+          cowId={recordMilkCow.id}
+          cowName={recordMilkCow.name}
+          onClose={() => setRecordMilkCow(null)}
+        />
+      )}
     </div>
   );
 }
