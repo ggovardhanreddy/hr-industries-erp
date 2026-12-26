@@ -15,6 +15,7 @@ import { SESSION_COOKIE, resolveSession, timingSafeEqual, writeAudit, clientIp, 
 
 // Modules whose GET responses contain employee, financial, credential or document data.
 export const PRIVATE_GET_PREFIXES = [
+  '/api/v1/approval-items',
   '/api/v1/employees',
   '/api/v1/finance',
   '/api/v1/partners',
