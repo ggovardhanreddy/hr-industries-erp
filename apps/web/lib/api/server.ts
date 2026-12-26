@@ -70,22 +70,43 @@ export async function serverApi<T>(path: string, options: RequestInit = {}): Pro
 export async function getServerUser() {
   try {
     const token = await getToken();
-    if (!token && process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true') {
+    const authDisabled = process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true';
+    const tokenPayload = token ? decodeJwtPayload(token) : null;
+    const tokenOk =
+      !!tokenPayload?.sub &&
+      !(typeof tokenPayload.exp === 'number' && Date.now() / 1000 > tokenPayload.exp);
+    if (authDisabled && !tokenOk) {
       // Login disabled: the API runs every request as the company owner.
-      const res = await fetch(`${API_URL}/api/v1/auth/me`, { cache: 'no-store' });
-      if (!res.ok) return null;
-      const u = ((await res.json()) as any)?.user;
-      if (!u) return null;
-      return {
-        id: u.id as string,
-        email: u.email as string,
-        full_name: (u.full_name as string | undefined) ?? (u.email as string),
-        role: u.role as string,
-        company_id: u.company_id as string,
-        partner_id: (u.partner_id as string | null) ?? null,
+      // Never return null here: the layout would redirect to /auth/login, which
+      // the middleware redirects straight back to /dashboard (a redirect loop).
+      const fallback = {
+        id: 'owner',
+        email: 'owner@hrindustries',
+        full_name: 'Owner',
+        role: 'owner',
+        company_id: '',
+        partner_id: null as string | null,
         avatar_url: null,
-        permissions: [],
+        permissions: [] as string[],
       };
+      try {
+        const res = await fetch(`${API_URL}/api/v1/auth/me`, { cache: 'no-store' });
+        if (!res.ok) return fallback;
+        const u = ((await res.json()) as any)?.user;
+        if (!u) return fallback;
+        return {
+          id: u.id as string,
+          email: u.email as string,
+          full_name: (u.full_name as string | undefined) ?? (u.email as string),
+          role: u.role as string,
+          company_id: u.company_id as string,
+          partner_id: (u.partner_id as string | null) ?? null,
+          avatar_url: null,
+          permissions: [] as string[],
+        };
+      } catch {
+        return fallback;
+      }
     }
     if (!token) return null;
     const payload = decodeJwtPayload(token);
