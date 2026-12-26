@@ -19,3 +19,16 @@ Photos live in the private R2 bucket (`STORAGE`). They are served only by `GET /
 (company scoped, `Cache-Control: private`). The bucket is never public.
 
 Tests: `cd workers/api && npm test`
+
+
+## Administrator access (migration 0012)
+
+Authentication is now enforced for real. `AUTH_DISABLED` and the old JWT login no longer exist.
+
+| Caller | Reads | Writes |
+|---|---|---|
+| Public (no session) | All operational modules; NOT employees, finance, documents, partners, dashboard totals, backups, sales, notifications, audit log | Never. HTTP 401 `admin_required` |
+| Administrator (Hemanth / Govardhan / Lohitha) | Everything | Everything, subject to the delete rules below; each write is audited |
+
+Delete rules: cows are **archived** by default (history and status kept, restorable). Permanent delete is offered only when no linked records exist and needs a second confirmation (the ear tag). The API returns 409 with the dependency list otherwise.
+The per-role matrix in `permissions.ts` (manager, vet, ...) is unchanged and still applies to the admin identity (role `owner`).

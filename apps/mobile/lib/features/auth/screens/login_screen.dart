@@ -43,20 +43,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         Uri.parse('${AppConfig.apiUrl}/api/v1/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'email': _emailController.text.trim(),
+          'username': _emailController.text.trim(),
           'password': _passwordController.text,
+          'client': 'mobile',
         }),
       );
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
 
       if (response.statusCode == 200 && data['success'] == true) {
-        final token = data['token'] as String;
+        final token = (data['data'] as Map<String, dynamic>)['token'] as String;
         await hrGroupsApi.setToken(token);
         if (mounted) context.go('/dashboard');
       } else {
         setState(() {
-          _errorMessage = data['error'] as String? ?? 'Invalid email or password';
+          _errorMessage = data['error'] as String? ?? 'Invalid username or password';
         });
       }
     } catch (e) {
@@ -204,20 +205,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           // Email field
                           TextFormField(
                             controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
+                            keyboardType: TextInputType.text,
+                            autocorrect: false,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'Email address',
+                              labelText: 'Administrator username',
                               prefixIcon:
-                                  Icon(Icons.email_outlined, size: 20),
-                              hintText: 'partner@hrindustries.com',
+                                  Icon(Icons.person_outline, size: 20),
+                              hintText: 'Username',
                             ),
                             validator: (v) {
-                              if (v == null || v.isEmpty) {
-                                return 'Email is required';
-                              }
-                              if (!v.contains('@')) {
-                                return 'Enter a valid email';
+                              if (v == null || v.trim().isEmpty) {
+                                return 'Username is required';
                               }
                               return null;
                             },

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { AdminAuthProvider } from '@/components/auth/AdminAuth';
 
 export const runtime = 'edge';
 
@@ -26,7 +27,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body>{children}</body>
+      <body><AdminAuthProvider>{children}</AdminAuthProvider></body>
     </html>
   );
 }

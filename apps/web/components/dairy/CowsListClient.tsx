@@ -3,7 +3,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { PlusCircle, ArrowLeft, Search } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Search, Pencil, Archive, ArchiveRestore } from 'lucide-react';
+import { useAdminAuth } from '@/components/auth/AdminAuth';
+import { CowArchiveDialog } from './CowArchiveDialog';
+import { EditCowModal } from './EditCowModal';
 import { api } from '@/lib/api/client';
 import { AuthImage } from '@/components/shared/AuthImage';
 import { AddCowModal } from './AddCowModal';
@@ -14,16 +17,27 @@ interface CowRow {
 }
 
 export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
+  const { requireAdmin, admin } = useAdminAuth();
+  const [view, setView] = useState<'active' | 'archived'>('active');
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<CowRow | null>(null);
+  const [deleting, setDeleting] = useState<CowRow | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [shed, setShed] = useState('');
 
   const { data: cows = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['cows'],
-    queryFn: () => api.get<any>('/api/v1/dairy/cows').then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
-    initialData: initialCows.length ? initialCows : undefined,
+    queryKey: ['cows', view],
+    queryFn: () => api.get<any>(`/api/v1/dairy/cows${view === 'archived' ? '?archived=true' : ''}`).then(d => Array.isArray(d) ? d : (d as any)?.data ?? []),
+    initialData: view === 'active' && initialCows.length ? initialCows : undefined,
+    enabled: view === 'active' || !!admin,
   });
+  const gated = (fn: () => void) => async () => { if (await requireAdmin()) fn(); };
+  const restore = async (c: CowRow) => {
+    try { await api.post(`/api/v1/dairy/cows/${c.id}/restore`, {}); setNotice(`${c.name || c.cow_id} restored`); refetch(); }
+    catch (e: any) { setNotice(e.message || 'Could not restore'); }
+  };
 
   const list = cows as CowRow[];
   const sheds = [...new Set(list.map(c => c.shed).filter(Boolean))] as string[];
@@ -44,11 +58,17 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Cow Register</h1>
-            <p className="text-sm text-gray-500">{list.length} cows</p>
+            <p className="text-sm text-gray-500">{list.length} {view === 'archived' ? 'archived' : ''} cows</p>
           </div>
-          <button onClick={() => setShowAdd(true)} className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium">
-            <PlusCircle className="w-4 h-4" />Add Cow
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden text-sm">
+              <button onClick={() => setView('active')} className={`px-3 py-2 ${view === 'active' ? 'bg-gray-900 text-white' : 'bg-white text-gray-600'}`}>Active</button>
+              <button onClick={gated(() => setView('archived'))} className={`px-3 py-2 ${view === 'archived' ? 'bg-gray-900 text-white' : 'bg-white text-gray-600'}`}>Archived</button>
+            </div>
+            <button onClick={gated(() => setShowAdd(true))} className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium">
+              <PlusCircle className="w-4 h-4" />Add Cow
+            </button>
+          </div>
         </div>
       </div>
 
@@ -67,6 +87,8 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
           {sheds.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
+
+      {notice && <p role="status" className="text-sm text-emerald-800 bg-emerald-50 p-3 rounded-lg">{notice}</p>}
 
       {error && (
         <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
@@ -105,7 +127,17 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
                   <td className="px-4 py-3 text-gray-600">{c.shed || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.status || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.lactation_no ?? '—'}</td>
-                  <td className="px-4 py-3"><Link href={`/dairy/cows/${c.id}`} className="text-xs text-[#176B4A] hover:underline">View</Link></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3 text-xs whitespace-nowrap">
+                      {view === 'active' ? (<>
+                        <Link href={`/dairy/cows/${c.id}`} className="text-[#176B4A] hover:underline">View</Link>
+                        <button onClick={gated(() => setEditing(c))} className="inline-flex items-center gap-1 text-gray-600 hover:text-gray-900"><Pencil className="w-3.5 h-3.5" />Edit</button>
+                        <button onClick={gated(() => setDeleting(c))} className="inline-flex items-center gap-1 text-red-600 hover:text-red-800"><Archive className="w-3.5 h-3.5" />Delete</button>
+                      </>) : (
+                        <button onClick={() => restore(c)} className="inline-flex items-center gap-1 text-[#176B4A] hover:underline"><ArchiveRestore className="w-3.5 h-3.5" />Restore</button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -113,6 +145,8 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
         )}
       </div>
 
+      {editing && <EditCowModal cow={editing as any} onClose={() => { setEditing(null); refetch(); }} />}
+      {deleting && <CowArchiveDialog cow={deleting} onClose={() => setDeleting(null)} onDone={(k) => { setNotice(`${deleting.name || deleting.cow_id} ${k}`); setDeleting(null); refetch(); }} />}
       {showAdd && <AddCowModal onClose={() => { setShowAdd(false); refetch(); }} />}
     </div>
   );

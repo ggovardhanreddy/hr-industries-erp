@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { makeD1, makeR2, migrate } from './harness.mjs';
+import { makeD1, makeR2, migrate, seedAdmins, makeClient, TEST_ADMINS } from './harness.mjs';
 
 const PREFIX = {};
 for (const m of fs.readFileSync('src/index.ts', 'utf8').matchAll(/app\.route\('([^']+)',\s*(\w+)\)/g)) PREFIX[m[2]] = m[1];
@@ -14,8 +14,11 @@ test('all list/summary GET routes respond without server errors', async () => {
   d1.raw.exec(`INSERT INTO users (id,email,password_hash,full_name) VALUES ('u1','o@x.in','x','Owner');
     INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at)
     VALUES ('p1','comp-hrind-001','u1','Owner','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');`);
-  const env = { DB: d1, STORAGE: makeR2(), JWT_SECRET: 's', AUTH_DISABLED: 'true' };
+  const env = { DB: d1, STORAGE: makeR2() };
   const { default: app } = await import('../../.test-build/index.js');
+  await seedAdmins(d1, (await import('../../.test-build/lib/admin.js')).hashAdminPassword);
+  const client = makeClient(app, env);
+  assert.equal((await client.login('Govardhan', TEST_ADMINS.Govardhan)).status, 200);
   const routes = [];
   for (const [varName, file] of Object.entries(IMPORT)) {
     const prefix = PREFIX[varName]; if (!prefix) continue;
@@ -28,7 +31,7 @@ test('all list/summary GET routes respond without server errors', async () => {
   const failures = [];
   for (const p of [...new Set(routes)]) {
     if (/\/(qr|export|download)/.test(p)) continue;
-    const res = await app.fetch(new Request('http://api.test' + p), env, { waitUntil() {}, passThroughOnException() {} });
+    const res = (await client.call('GET', p)).res;
     if (res.status >= 500) failures.push(`${res.status} GET ${p}`);
   }
   console.log(`checked ${new Set(routes).size} GET routes`);

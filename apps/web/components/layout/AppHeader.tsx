@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, Search, Moon, Sun, ChevronDown, X, CheckCheck } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { cn } from '@/lib/utils';
+import { AdminStatus } from '@/components/auth/AdminStatus';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev';
 
@@ -215,20 +216,7 @@ export function AppHeader({ partner }: AppHeaderProps) {
         )}
       </div>
 
-      {/* Partner avatar */}
-      {partner && (
-        <button className="flex items-center gap-2 pl-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg py-1.5 pr-2 transition-colors">
-          <div className="w-7 h-7 rounded-full bg-brand-navy-900 flex items-center justify-center">
-            <span className="text-xs font-bold text-white">
-              {partner.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
-            </span>
-          </div>
-          <span className="hidden md:block text-sm font-medium text-gray-700 dark:text-gray-300 max-w-24 truncate">
-            {partner.name.split(' ')[0]}
-          </span>
-          <ChevronDown className="w-3.5 h-3.5 text-gray-400 hidden md:block" />
-        </button>
-      )}
+      <AdminStatus />
     </header>
   );
 }

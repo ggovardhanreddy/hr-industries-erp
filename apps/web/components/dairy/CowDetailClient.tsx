@@ -18,6 +18,9 @@ import { AddCalfModal } from './AddCalfModal';
 import { RecordObservationModal } from '../health/RecordObservationModal';
 import { ConfirmDoseModal } from '../health/ConfirmDoseModal';
 import { EditCowModal } from './EditCowModal';
+import { CowArchiveDialog } from './CowArchiveDialog';
+import { useAdminAuth } from '@/components/auth/AdminAuth';
+import { Archive } from 'lucide-react';
 import { PhotoDialog } from '../shared/PhotoDialog';
 import { AuthImage } from '../shared/AuthImage';
 import { CowJournal } from './CowJournal';
@@ -254,6 +257,8 @@ export function CowDetailClient({
   const [showHealthModal, setShowHealthModal] = useState(false);
   const [showObsModal, setShowObsModal] = useState(false);
   const [confirmDose, setConfirmDose] = useState<any>(null);
+  const { requireAdmin } = useAdminAuth();
+  const [showArchive, setShowArchive] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showCalfModal, setShowCalfModal] = useState(false);
@@ -417,11 +422,18 @@ export function CowDetailClient({
           {/* Action buttons */}
           <div className="flex gap-2 flex-wrap">
             <button
-              onClick={() => setShowEditModal(true)}
+              onClick={async () => { if (await requireAdmin()) setShowEditModal(true); }}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-[#176B4A] hover:bg-green-700 rounded-lg transition-colors"
             >
               <Pencil className="w-4 h-4" />
               Edit Cow
+            </button>
+            <button
+              onClick={async () => { if (await requireAdmin()) setShowArchive(true); }}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+            >
+              <Archive className="w-4 h-4" />
+              Delete / Archive
             </button>
             <button
               onClick={() => setShowPhotoDialog(true)}
@@ -1343,6 +1355,7 @@ export function CowDetailClient({
           onClose={() => setShowMilkModal(false)}
         />
       )}
+      {showArchive && <CowArchiveDialog cow={cow as any} onClose={() => setShowArchive(false)} onDone={() => { window.location.href = '/dairy/cows'; }} />}
       {showEditModal && <EditCowModal cow={cow as any} onClose={() => setShowEditModal(false)} />}
       {showPhotoDialog && (
         <PhotoDialog

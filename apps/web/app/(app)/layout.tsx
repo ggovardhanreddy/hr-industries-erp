@@ -1,4 +1,3 @@
-import { redirect } from 'next/navigation';
 import { getServerUser } from '@/lib/api/server';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -14,18 +13,14 @@ export default async function AppLayout({
 }) {
   const user = await getServerUser();
 
-  if (!user) {
-    redirect('/api/clear-session');
-  }
-
   const partner: Partner = {
-    id: user!.partner_id ?? user!.id,
-    company_id: user!.company_id,
-    user_id: user!.id,
-    name: user!.full_name ?? user!.email,
-    email: user!.email,
-    role: (user!.role as PartnerRole) ?? 'partner',
-    permissions: (user!.permissions as string[]) ?? [],
+    id: user.partner_id ?? user.id,
+    company_id: user.company_id,
+    user_id: user.id,
+    name: user.full_name ?? user.email,
+    email: user.email,
+    role: (user.role as PartnerRole) ?? 'partner',
+    permissions: (user.permissions as string[]) ?? [],
     capital_share: 0,
     status: 'active' as PartnerStatus,
     created_at: '',

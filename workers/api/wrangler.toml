@@ -6,7 +6,6 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 SITE_URL = "https://hrgroups.reddivaripalli.com"
 # Login disabled (owner request). Set to "false" and redeploy to re-enable login.
-AUTH_DISABLED = "true"
 # JWT_SECRET is set as a Worker secret (wrangler secret put JWT_SECRET)
 
 workers_dev = true
