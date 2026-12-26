@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   keywords: ['ERP', 'dairy', 'poultry', 'paper industry', 'accounting', 'HR Industries'],
   authors: [{ name: 'HR Industries' }],
   robots: 'index, follow',
+  manifest: '/manifest.webmanifest',
 };
 
 export default function RootLayout({

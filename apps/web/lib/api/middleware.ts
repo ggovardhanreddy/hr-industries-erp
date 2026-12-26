@@ -21,7 +21,7 @@ function isTokenAlive(token: string): boolean {
  * Public marketing routes — no auth required.
  * Matches exact paths or prefixes (e.g. /about, /about/anything).
  */
-const PUBLIC_PATHS = ['/', '/about', '/farm', '/operations', '/contact'];
+const PUBLIC_PATHS = ['/', '/about', '/farm', '/operations', '/contact', '/install'];
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) return true;
@@ -38,7 +38,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/favicon') ||
-    /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?)$/.test(pathname)
+    /\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff2?|webmanifest)$/.test(pathname)
   ) {
     return NextResponse.next();
   }

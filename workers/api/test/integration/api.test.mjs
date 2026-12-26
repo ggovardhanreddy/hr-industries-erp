@@ -176,3 +176,33 @@ test('security: with login enabled, requests without a token are 401 (never 404/
     assert.equal((await upload('cow', cow.id, png())).status, 401);
   } finally { env.AUTH_DISABLED = saved; }
 });
+
+test('payments are idempotent: same key from web and mobile creates one payment', async () => {
+  const body = { payment_number: 'PAY-1', payment_type: 'outgoing', amount: 500, idempotency_key: 'k-123' };
+  const a = await call('POST', '/api/v1/finance/payments', body);
+  assert.ok([200, 201].includes(a.status), JSON.stringify(a.json));
+  const b = await call('POST', '/api/v1/finance/payments', { ...body, payment_number: 'PAY-2' });
+  assert.equal(b.status, 200);
+  assert.equal(b.json.duplicate, true);
+  assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) n FROM payments WHERE idempotency_key='k-123'`).get().n, 1);
+});
+
+test('milk and egg records upsert per day (retry/web+mobile never duplicates or 500s)', async () => {
+  const a = await call('POST', `/api/v1/dairy/cows/${cow.id}/milk`, { collection_date: '2026-04-01', morning_qty: 5, evening_qty: 4 });
+  assert.equal(a.status, 201, JSON.stringify(a.json));
+  const b = await call('POST', `/api/v1/dairy/cows/${cow.id}/milk`, { collection_date: '2026-04-01', morning_qty: 6, evening_qty: 4 });
+  assert.equal(b.status, 201, JSON.stringify(b.json));
+  assert.equal(b.json.data.morning_qty, 6);
+  assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) n FROM milk_records WHERE cow_id=? AND collection_date='2026-04-01'`).get(cow.id).n, 1);
+  assert.equal((await call('POST', '/api/v1/dairy/cows/nope/milk', { collection_date: '2026-04-01', morning_qty: 1, evening_qty: 1 })).status, 404);
+
+  const batch = await call('POST', '/api/v1/poultry/batches', { batch_id: 'B1', batch_name: 'Layer batch 1', bird_type: 'layer', arrival_date: '2026-01-01', initial_quantity: 100 });
+  assert.ok([200, 201].includes(batch.status), JSON.stringify(batch.json));
+  const bid = batch.json.data.id;
+  const e1 = await call('POST', `/api/v1/poultry/batches/${bid}/eggs`, { collection_date: '2026-04-01', morning_count: 40, evening_count: 30 });
+  assert.equal(e1.status, 201, JSON.stringify(e1.json));
+  const e2 = await call('POST', `/api/v1/poultry/batches/${bid}/eggs`, { collection_date: '2026-04-01', morning_count: 45, evening_count: 30 });
+  assert.equal(e2.status, 201);
+  assert.equal(e2.json.data.morning_count, 45);
+  assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) n FROM egg_collections WHERE batch_id=?`).get(bid).n, 1);
+});

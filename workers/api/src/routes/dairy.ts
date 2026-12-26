@@ -352,15 +352,22 @@ dairy.post('/cows/:id/milk', async (c) => {
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;
+    const cowRow = await db.prepare(`SELECT id FROM cows WHERE id = ? AND company_id = ? AND deleted_at IS NULL`).bind(cowId, user.company_id).first();
+    if (!cowRow) return c.json({ success: false, error: 'Cow not found' }, 404);
     const id = generateId();
     const ts = now();
 
+    // One record per cow per day: re-submitting (retry, web + mobile) updates it instead of failing or duplicating.
     await db
       .prepare(
         `INSERT INTO milk_records (id, company_id, cow_id, collection_date,
            morning_qty, evening_qty, rejected_qty, fat_percent, snf_percent,
            recorded_by, notes, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(company_id, cow_id, collection_date) DO UPDATE SET
+           morning_qty = excluded.morning_qty, evening_qty = excluded.evening_qty,
+           rejected_qty = excluded.rejected_qty, fat_percent = excluded.fat_percent,
+           snf_percent = excluded.snf_percent, notes = excluded.notes`,
       )
       .bind(
         id, user.company_id, cowId, d.collection_date,
@@ -371,8 +378,8 @@ dairy.post('/cows/:id/milk', async (c) => {
       .run();
 
     const row = await db
-      .prepare(`SELECT *, morning_qty + evening_qty AS total_qty FROM milk_records WHERE id = ?`)
-      .bind(id)
+      .prepare(`SELECT *, morning_qty + evening_qty AS total_qty FROM milk_records WHERE company_id = ? AND cow_id = ? AND collection_date = ?`)
+      .bind(user.company_id, cowId, d.collection_date)
       .first();
     return c.json({ success: true, data: row }, 201);
   } catch (err) {

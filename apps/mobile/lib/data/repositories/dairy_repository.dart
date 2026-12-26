@@ -1,12 +1,12 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../supabase_client/api_client.dart';
 
-/// Repository for Dairy (HR Farms) data operations
+String _d(DateTime d) => d.toIso8601String().split('T')[0];
+
+/// Repository for Dairy (HR Farms) data. Uses the same Cloudflare Workers API as the web app;
+/// the backend scopes every request to the signed-in user's company (companyId args are kept for
+/// source compatibility and are not sent).
 class DairyRepository {
-  // ============================================================
-  // COWS
-  // ============================================================
+  // ── COWS ──────────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getCows({
     required String companyId,
@@ -15,29 +15,20 @@ class DairyRepository {
     int limit = 50,
     int offset = 0,
   }) async {
-    var query = supabase
-      .from('cows')
-      .select('*, suppliers(name)')
-      .eq('company_id', companyId)
-      .is_('deleted_at', null)
-      .order('cow_id');
-
-    if (status != null) query = query.eq('status', status);
-    if (search != null) {
-      query = query.or('cow_id.ilike.%$search%,name.ilike.%$search%,ear_tag.ilike.%$search%');
+    final q = <String>[if (status != null) 'status=${Uri.encodeQueryComponent(status)}'];
+    final rows = await hrGroupsApi.getList('/api/v1/dairy/cows${q.isEmpty ? '' : '?${q.join('&')}'}');
+    var list = rows.cast<Map<String, dynamic>>();
+    if (search != null && search.trim().isNotEmpty) {
+      final s = search.trim().toLowerCase();
+      list = list.where((c) => ['cow_id', 'name', 'ear_tag'].any((k) => (c[k] ?? '').toString().toLowerCase().contains(s))).toList();
     }
-
-    final data = await query.range(offset, offset + limit - 1);
-    return List<Map<String, dynamic>>.from(data as List);
+    final end = offset + limit > list.length ? list.length : offset + limit;
+    return offset >= list.length ? [] : list.sublist(offset, end);
   }
 
   Future<Map<String, dynamic>> getCow(String cowId) async {
-    final data = await supabase
-      .from('cows')
-      .select('*, suppliers(name)')
-      .eq('id', cowId)
-      .single();
-    return data as Map<String, dynamic>;
+    final res = await hrGroupsApi.get('/api/v1/dairy/cows/$cowId');
+    return (res['data'] as Map<String, dynamic>?) ?? res;
   }
 
   Future<Map<String, dynamic>> createCow({
@@ -56,32 +47,35 @@ class DairyRepository {
     String status = 'active',
     String? notes,
   }) async {
-    final data = await supabase.from('cows').insert({
-      'company_id': companyId,
+    final body = <String, dynamic>{
       'cow_id': cowId,
-      'ear_tag': earTag,
-      'name': name,
-      'breed': breed,
-      'birth_date': birthDate?.toIso8601String().split('T')[0],
-      'purchase_date': purchaseDate?.toIso8601String().split('T')[0],
-      'purchase_price': purchasePrice,
-      'seller_id': sellerId,
-      'shed': shed,
-      'section': section,
-      'lactation_no': lactationNo,
       'status': status,
-      'notes': notes,
-    }).select().single();
-    return data as Map<String, dynamic>;
+      'lactation_no': lactationNo,
+      if (earTag != null) 'ear_tag': earTag,
+      if (name != null) 'name': name,
+      if (breed != null) 'breed': breed,
+      if (birthDate != null) 'birth_date': _d(birthDate),
+      if (purchaseDate != null) 'purchase_date': _d(purchaseDate),
+      if (purchasePrice != null) 'purchase_price': purchasePrice,
+      if (sellerId != null) 'seller_id': sellerId,
+      if (shed != null) 'shed': shed,
+      if (section != null) 'section': section,
+      if (notes != null) 'notes': notes,
+    };
+    final res = await hrGroupsApi.post('/api/v1/dairy/cows', body);
+    return (res['data'] as Map<String, dynamic>?) ?? res;
   }
 
   Future<void> updateCowStatus(String cowId, String status) async {
-    await supabase.from('cows').update({'status': status}).eq('id', cowId);
+    await hrGroupsApi.patch('/api/v1/dairy/cows/$cowId', {'status': status});
   }
 
-  // ============================================================
-  // MILK RECORDS
-  // ============================================================
+  Future<Map<String, dynamic>> updateCow(String cowId, Map<String, dynamic> changes) async {
+    final res = await hrGroupsApi.patch('/api/v1/dairy/cows/$cowId', changes);
+    return (res['data'] as Map<String, dynamic>?) ?? res;
+  }
+
+  // ── MILK ──────────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getMilkRecords({
     required String companyId,
@@ -90,22 +84,15 @@ class DairyRepository {
     DateTime? endDate,
     int limit = 50,
   }) async {
-    var query = supabase
-      .from('milk_records')
-      .select('*, cows(cow_id, name)')
-      .eq('company_id', companyId)
-      .order('collection_date', ascending: false);
-
-    if (cowId != null) query = query.eq('cow_id', cowId);
-    if (startDate != null) {
-      query = query.gte('collection_date', startDate.toIso8601String().split('T')[0]);
+    if (cowId == null) {
+      final rows = await hrGroupsApi.getList('/api/v1/dairy/milk/today');
+      return rows.cast<Map<String, dynamic>>();
     }
-    if (endDate != null) {
-      query = query.lte('collection_date', endDate.toIso8601String().split('T')[0]);
-    }
-
-    final data = await query.limit(limit);
-    return List<Map<String, dynamic>>.from(data as List);
+    final rows = await hrGroupsApi.getList('/api/v1/dairy/cows/$cowId/milk');
+    var list = rows.cast<Map<String, dynamic>>();
+    if (startDate != null) list = list.where((r) => (r['collection_date'] ?? '').toString().compareTo(_d(startDate)) >= 0).toList();
+    if (endDate != null) list = list.where((r) => (r['collection_date'] ?? '').toString().compareTo(_d(endDate)) <= 0).toList();
+    return list.length > limit ? list.sublist(0, limit) : list;
   }
 
   Future<Map<String, dynamic>> recordMilk({
@@ -119,61 +106,31 @@ class DairyRepository {
     double? snfPercent,
     String? notes,
   }) async {
-    final data = await supabase.from('milk_records').upsert({
-      'company_id': companyId,
-      'cow_id': cowId,
-      'collection_date': collectionDate.toIso8601String().split('T')[0],
+    final res = await hrGroupsApi.post('/api/v1/dairy/cows/$cowId/milk', {
+      'collection_date': _d(collectionDate),
       'morning_qty': morningQty,
       'evening_qty': eveningQty,
       'rejected_qty': rejectedQty,
-      'fat_percent': fatPercent,
-      'snf_percent': snfPercent,
-      'notes': notes,
-      'recorded_by': currentUserId,
-    }).select().single();
-    return data as Map<String, dynamic>;
+      if (fatPercent != null) 'fat_percent': fatPercent,
+      if (snfPercent != null) 'snf_percent': snfPercent,
+      if (notes != null) 'notes': notes,
+    });
+    return (res['data'] as Map<String, dynamic>?) ?? res;
   }
 
   Future<Map<String, dynamic>> getDailyMilkSummary({
     required String companyId,
     required DateTime date,
   }) async {
-    final dateStr = date.toIso8601String().split('T')[0];
-    final data = await supabase
-      .from('milk_records')
-      .select('morning_qty, evening_qty, rejected_qty')
-      .eq('company_id', companyId)
-      .eq('collection_date', dateStr);
-
-    final records = List<Map<String, dynamic>>.from(data as List);
-    double totalMorning = 0, totalEvening = 0, totalRejected = 0;
-    for (final r in records) {
-      totalMorning += (r['morning_qty'] as num?)?.toDouble() ?? 0;
-      totalEvening += (r['evening_qty'] as num?)?.toDouble() ?? 0;
-      totalRejected += (r['rejected_qty'] as num?)?.toDouble() ?? 0;
-    }
-
-    return {
-      'date': dateStr,
-      'cow_count': records.length,
-      'total_morning': totalMorning,
-      'total_evening': totalEvening,
-      'total_milk': totalMorning + totalEvening,
-      'total_rejected': totalRejected,
-    };
+    final res = await hrGroupsApi.get('/api/v1/dairy/milk/summary?date=${_d(date)}');
+    return (res['data'] as Map<String, dynamic>?) ?? res;
   }
 
-  // ============================================================
-  // COW HEALTH
-  // ============================================================
+  // ── HEALTH ────────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getCowHealthRecords(String cowId) async {
-    final data = await supabase
-      .from('cow_health_records')
-      .select()
-      .eq('cow_id', cowId)
-      .order('record_date', ascending: false);
-    return List<Map<String, dynamic>>.from(data as List);
+    final rows = await hrGroupsApi.getList('/api/v1/dairy/cows/$cowId/health');
+    return rows.cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> addHealthRecord({
@@ -190,20 +147,18 @@ class DairyRepository {
     double cost = 0,
     String? notes,
   }) async {
-    final data = await supabase.from('cow_health_records').insert({
-      'company_id': companyId,
-      'cow_id': cowId,
+    final res = await hrGroupsApi.post('/api/v1/dairy/cows/$cowId/health', {
       'record_type': recordType,
-      'record_date': recordDate.toIso8601String().split('T')[0],
-      'symptoms': symptoms,
-      'diagnosis': diagnosis,
-      'treatment': treatment,
-      'medicines': medicines,
-      'vet_name': vetName,
-      'next_visit_date': nextVisitDate?.toIso8601String().split('T')[0],
+      'record_date': _d(recordDate),
       'cost': cost,
-      'notes': notes,
-    }).select().single();
-    return data as Map<String, dynamic>;
+      if (symptoms != null) 'symptoms': symptoms,
+      if (diagnosis != null) 'diagnosis': diagnosis,
+      if (treatment != null) 'treatment': treatment,
+      if (medicines.isNotEmpty) 'medicines': medicines,
+      if (vetName != null) 'vet_name': vetName,
+      if (nextVisitDate != null) 'next_visit_date': _d(nextVisitDate),
+      if (notes != null) 'notes': notes,
+    });
+    return (res['data'] as Map<String, dynamic>?) ?? res;
   }
 }

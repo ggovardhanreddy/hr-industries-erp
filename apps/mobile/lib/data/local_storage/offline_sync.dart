@@ -170,39 +170,33 @@ class OfflineSyncManager {
     final type = item['type'] as String;
     final data = item['data'] as Map<String, dynamic>;
 
+    // Replayed against the same API as the web app. Each queued item carries its draft id as an
+    // idempotency hint; milk and egg endpoints upsert by date, so a retry never duplicates a record.
     switch (type) {
       case 'milk_record':
-        await supabase.from('milk_records').upsert({
-          'company_id': data['company_id'],
-          'cow_id': data['cow_id'],
+        await hrGroupsApi.post('/api/v1/dairy/cows/${data['cow_id']}/milk', {
           'collection_date': data['collection_date'],
           'morning_qty': data['morning_qty'],
           'evening_qty': data['evening_qty'],
-          'rejected_qty': data['rejected_qty'],
-          'notes': data['notes'],
-          'recorded_by': currentUserId,
+          'rejected_qty': data['rejected_qty'] ?? 0,
+          if (data['notes'] != null) 'notes': data['notes'],
         });
         break;
 
       case 'egg_collection':
-        await supabase.from('egg_collections').upsert({
-          'company_id': data['company_id'],
-          'batch_id': data['batch_id'],
+        await hrGroupsApi.post('/api/v1/poultry/batches/${data['batch_id']}/eggs', {
           'collection_date': data['collection_date'],
           'morning_count': data['morning_count'],
           'evening_count': data['evening_count'],
-          'damaged_eggs': data['damaged_eggs'],
-          'rejected_eggs': data['rejected_eggs'],
-          'recorded_by': currentUserId,
+          'damaged_eggs': data['damaged_eggs'] ?? 0,
+          'rejected_eggs': data['rejected_eggs'] ?? 0,
         });
         break;
 
       case 'task_completion':
-        await supabase.from('tasks').update({
-          'status': 'completed',
-          'completed_at': data['completed_at'],
-          'notes': data['notes'],
-        }).eq('id', data['task_id']);
+        await hrGroupsApi.patch('/api/v1/tasks/${data['task_id']}/complete', {
+          if (data['notes'] != null) 'notes': data['notes'],
+        });
         break;
     }
   }
