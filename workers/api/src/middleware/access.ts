@@ -37,13 +37,18 @@ const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => p
  */
 interface CompanyOwner { partner_id: string; company_id: string; user_id: string }
 async function companyOwner(c: Context<Env>): Promise<CompanyOwner | null> {
+  // COMPANY_ID pins the company explicitly (wrangler.toml [vars]). Without it we fall back to the first
+  // owner partner by creation order, which is deterministic (rowid) instead of depending on the query plan.
+  const pinned = c.env.COMPANY_ID?.trim() || null;
   return c.env.DB
     .prepare(
       `SELECT p.id AS partner_id, p.company_id, u.id AS user_id
        FROM partners p JOIN users u ON u.id = p.user_id
-       ORDER BY CASE WHEN p.role = 'owner' THEN 0 ELSE 1 END
+       WHERE (? IS NULL OR p.company_id = ?)
+       ORDER BY CASE WHEN p.role = 'owner' THEN 0 ELSE 1 END, p.rowid
        LIMIT 1`,
     )
+    .bind(pinned, pinned)
     .first<CompanyOwner>();
 }
 

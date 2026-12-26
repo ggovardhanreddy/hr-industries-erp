@@ -354,3 +354,15 @@ test('custom domain origins: hrgroups.dev and www are allowed; look-alikes and o
   const bad = await pub.call('OPTIONS', '/api/v1/dairy/cows', undefined, { origin: 'https://evil.com', 'access-control-request-method': 'POST' });
   assert.notEqual(bad.res.headers.get('access-control-allow-origin'), 'https://evil.com');
 });
+
+test('COMPANY_ID pins the company even when another user-linked owner partner sorts first', async () => {
+  const d = makeD1(); migrate(d);
+  d.raw.exec(`INSERT INTO users (id,email,password_hash,full_name) VALUES ('u1','a@x.in','x','A'),('u2','b@x.in','x','B');
+    INSERT INTO companies (id,name) VALUES ('other','Other');
+    INSERT INTO partners (rowid,id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES (-9,'wrong','other','u2','B','b@x.in','owner',0,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('right','comp-hrind-001','u1','A','a@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO cows (id,company_id,cow_id,name,status) VALUES ('cw','comp-hrind-001','C1','Mine','active');`);
+  const base = { DB: d, STORAGE: makeR2() };
+  assert.equal((await makeClient(app, { ...base, COMPANY_ID: 'comp-hrind-001' }).call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'pinned');
+  assert.equal((await makeClient(app, base).call('GET', '/api/v1/dairy/cows')).json.data.length, 0, 'unpinned falls back to first owner by rowid (deterministic)');
+});

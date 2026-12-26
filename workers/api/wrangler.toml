@@ -5,6 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 SITE_URL = "https://hrgroups.reddivaripalli.com"
+# The company whose data the site shows and writes to (created by db/migrations/0002_seed.sql).
+COMPANY_ID = "comp-hrind-001"
 # Login disabled (owner request). Set to "false" and redeploy to re-enable login.
 # JWT_SECRET is set as a Worker secret (wrangler secret put JWT_SECRET)
 
