@@ -37,6 +37,7 @@ import {
   Baby,
   CalendarCheck,
   DatabaseBackup,
+  Info,
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { useRouter } from 'next/navigation';
@@ -52,6 +53,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
+  { label: 'About', href: '/about', icon: Info },
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Dairy – HR Farms', href: '/dairy', icon: Milk, industry: 'dairy' },
   { label: 'Medicines', href: '/medicines', icon: Pill, industry: 'dairy-ops' },
@@ -66,15 +68,11 @@ const navItems: NavItem[] = [
   { label: 'Health Centre', href: '/health', icon: HeartPulse, industry: 'dairy' },
   { label: 'Poultry', href: '/poultry', icon: Bird, industry: 'poultry' },
   { label: 'Paper Industry', href: '/paper', icon: Factory, industry: 'paper' },
-  { label: 'Finance', href: '/finance', icon: DollarSign },
   { label: 'Bills & Invoices', href: '/bills', icon: FileText },
-  { label: 'Bank & Cash', href: '/bank', icon: Landmark },
-  { label: 'Payments', href: '/payments', icon: CreditCard },
   { label: 'Partners', href: '/partners', icon: Users },
   { label: 'Employees', href: '/employees', icon: UserCog },
   { label: 'Approvals', href: '/approvals', icon: CheckSquare },
   { label: 'Inventory', href: '/inventory', icon: Package },
-  { label: 'Activities', href: '/activities', icon: Activity },
   { label: 'Pending Works', href: '/tasks', icon: ClipboardList },
   { label: 'Reports', href: '/reports', icon: BarChart3 },
   { label: 'Documents', href: '/documents', icon: FolderOpen },

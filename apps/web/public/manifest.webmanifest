@@ -2,7 +2,7 @@
   "name": "HR INDUSTRIES",
   "short_name": "HR Industries",
   "description": "HR Farms, Poultry and Paper Industry management",
-  "start_url": "/dairy",
+  "start_url": "/about",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0B1F3A",
