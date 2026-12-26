@@ -734,7 +734,7 @@ dairy.post('/cows/:id/ear-tags', async (c) => {
     // Retire previous tag
     await db.prepare(`UPDATE ear_tag_history SET retired_date = ? WHERE company_id = ? AND entity_type = 'cow' AND entity_id = ? AND retired_date IS NULL`).bind(d.assigned_date, user.company_id, cowId).run();
     // Insert new record
-    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'cow', cowId, d.ear_tag, d.assigned_date, d.reason, user.id).run();
+    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'cow', cowId, d.ear_tag, d.assigned_date, d.reason, null).run();
     // Update cow table
     await db.prepare(`UPDATE cows SET ear_tag = ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(d.ear_tag, ts, cowId, user.company_id).run();
     const row = await db.prepare(`SELECT * FROM ear_tag_history WHERE id = ?`).bind(id).first();
@@ -774,7 +774,7 @@ dairy.post('/calves/:id/ear-tags', async (c) => {
     const id = generateId();
     const ts = now();
     await db.prepare(`UPDATE ear_tag_history SET retired_date = ? WHERE company_id = ? AND entity_type = 'calf' AND entity_id = ? AND retired_date IS NULL`).bind(d.assigned_date, user.company_id, calfId).run();
-    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'calf', calfId, d.ear_tag, d.assigned_date, d.reason, user.id).run();
+    await db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason, recorded_by) VALUES (?,?,?,?,?,?,?,?)`).bind(id, user.company_id, 'calf', calfId, d.ear_tag, d.assigned_date, d.reason, null).run();
     await db.prepare(`UPDATE calves SET ear_tag = ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(d.ear_tag, ts, calfId, user.company_id).run();
     const row = await db.prepare(`SELECT * FROM ear_tag_history WHERE id = ?`).bind(id).first();
     return c.json({ success: true, data: row }, 201);

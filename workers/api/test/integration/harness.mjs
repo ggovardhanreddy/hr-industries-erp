@@ -40,10 +40,10 @@ export function makeR2() {
   return {
     store,
     put: async (key, body, opts = {}) => {
-      const buf = body instanceof ArrayBuffer ? body : body.arrayBuffer ? await body.arrayBuffer() : body;
+      const buf = typeof body === 'string' ? new TextEncoder().encode(body).buffer : body instanceof ArrayBuffer ? body : body.arrayBuffer ? await body.arrayBuffer() : body;
       store.set(key, { buf, httpMetadata: opts.httpMetadata ?? {}, customMetadata: opts.customMetadata ?? {} });
     },
-    get: async (key) => { const o = store.get(key); return o ? { body: new Response(o.buf).body, httpMetadata: o.httpMetadata, size: o.buf.byteLength, arrayBuffer: async () => o.buf } : null; },
+    get: async (key) => { const o = store.get(key); return o ? { body: new Response(o.buf).body, httpMetadata: o.httpMetadata, size: o.buf.byteLength, arrayBuffer: async () => o.buf, text: async () => new TextDecoder().decode(o.buf) } : null; },
     head: async (key) => { const o = store.get(key); return o ? { size: o.buf.byteLength, httpMetadata: o.httpMetadata } : null; },
     delete: async (key) => { store.delete(key); },
   };

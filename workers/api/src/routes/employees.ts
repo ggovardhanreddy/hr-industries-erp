@@ -481,6 +481,31 @@ employees.get('/:id/salary', async (c) => {
   }
 });
 
+/** Recovery statements that spread `amount` over the employee's open advances, oldest first. Returns null if the advances cannot cover it. */
+async function recoveryStatements(db: D1Database, company: string, employeeId: string, salaryId: string, amount: number) {
+  const adv = await db.prepare(`SELECT id, amount, recovered_amount FROM salary_advances WHERE company_id = ? AND employee_id = ? AND status = 'active' ORDER BY advance_date ASC, created_at ASC`)
+    .bind(company, employeeId).all<{ id: string; amount: number; recovered_amount: number }>();
+  const stmts: D1PreparedStatement[] = []; let need = amount; const ts = now();
+  for (const a of adv.results) {
+    if (need <= 1e-9) break;
+    const open = a.amount - a.recovered_amount; if (open <= 1e-9) continue;
+    const take = Math.min(open, need); need -= take;
+    stmts.push(
+      db.prepare(`UPDATE salary_advances SET recovered_amount = recovered_amount + ?, status = CASE WHEN recovered_amount + ? >= amount - 0.005 THEN 'fully_recovered' ELSE status END WHERE id = ?`).bind(take, take, a.id),
+      db.prepare(`INSERT INTO salary_advance_recoveries (id, company_id, salary_payment_id, advance_id, amount, created_at) VALUES (?,?,?,?,?,?)`).bind(generateId(), company, salaryId, a.id, take, ts),
+    );
+  }
+  return need > 0.005 ? null : stmts;
+}
+async function reverseRecoveries(db: D1Database, salaryId: string) {
+  const rows = await db.prepare(`SELECT id, advance_id, amount FROM salary_advance_recoveries WHERE salary_payment_id = ? AND reversed_at IS NULL`).bind(salaryId).all<{ id: string; advance_id: string; amount: number }>();
+  const ts = now();
+  return rows.results.flatMap(r => [
+    db.prepare(`UPDATE salary_advances SET recovered_amount = MAX(0, recovered_amount - ?), status = 'active' WHERE id = ? AND status <> 'cancelled'`).bind(r.amount, r.advance_id),
+    db.prepare(`UPDATE salary_advance_recoveries SET reversed_at = ? WHERE id = ?`).bind(ts, r.id),
+  ]);
+}
+
 employees.post('/:id/salary', async (c) => {
   try {
     const user = c.get('user');
@@ -493,10 +518,19 @@ employees.post('/:id/salary', async (c) => {
     const d = parsed.data;
     const dup = await db.prepare(`SELECT id FROM salary_payments WHERE company_id = ? AND employee_id = ? AND payment_month = ?`).bind(user.company_id, employeeId, d.payment_month).first();
     if (dup) return c.json({ success: false, code: 'duplicate_salary', error: `A salary entry for ${d.payment_month} already exists for this employee` }, 409);
+    const expectedNet = Math.round((d.basic_salary + d.allowances - d.deductions - d.advance_deducted) * 100) / 100;
+    if (Math.abs(expectedNet - d.net_salary) > 0.01) return c.json({ success: false, code: 'net_mismatch', error: `Net salary should be ${expectedNet} (basic + allowances − deductions − advance recovery)` }, 422);
     const id = generateId();
     const ts = now();
+    let recovery: D1PreparedStatement[] = [];
+    if (d.status === 'paid' && d.advance_deducted > 0) {
+      const r = await recoveryStatements(db, user.company_id, employeeId, id, d.advance_deducted);
+      if (!r) return c.json({ success: false, code: 'advance_exceeds_balance', error: 'Advance recovery is more than the employee\'s outstanding advances' }, 422);
+      recovery = r;
+    }
 
-    await db
+    // The salary row must exist before the recovery rows that reference it.
+    await db.batch([db
       .prepare(
         `INSERT INTO salary_payments (
            id, company_id, employee_id, payment_month, payment_date,
@@ -509,8 +543,7 @@ employees.post('/:id/salary', async (c) => {
         d.payment_month, d.payment_date,
         d.basic_salary, d.allowances, d.deductions, d.advance_deducted,
         d.net_salary, d.payment_method ?? null, d.status, d.notes ?? null, ts,
-      )
-      .run();
+      ), ...recovery]);
 
     const row = await db.prepare(`SELECT * FROM salary_payments WHERE id = ?`).bind(id).first();
     return c.json({ success: true, data: row }, 201);
@@ -544,10 +577,26 @@ employees.patch('/salary/:id', async (c) => {
 
     vals.push(id, user.company_id);
 
-    await db
-      .prepare(`UPDATE salary_payments SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`)
-      .bind(...vals)
-      .run();
+    const cur = await db.prepare(`SELECT employee_id, status, advance_deducted FROM salary_payments WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<{ employee_id: string; status: string; advance_deducted: number }>();
+    if (!cur) return c.json({ success: false, error: 'Salary entry not found' }, 404);
+    const extra: D1PreparedStatement[] = [];
+    if (d.status && d.status !== cur.status) {
+      if (cur.status === 'cancelled') return c.json({ success: false, error: 'A cancelled salary entry cannot be changed' }, 409);
+      const advance = d.advance_deducted ?? cur.advance_deducted;
+      if (d.status === 'paid' && advance > 0) {
+        const r = await recoveryStatements(db, user.company_id, cur.employee_id, id, advance);
+        if (!r) return c.json({ success: false, code: 'advance_exceeds_balance', error: 'Advance recovery is more than the employee\'s outstanding advances' }, 422);
+        extra.push(...r);
+      }
+      if (d.status === 'cancelled' && cur.status === 'paid') extra.push(...(await reverseRecoveries(db, id)));
+    } else if (d.advance_deducted !== undefined && cur.status === 'paid' && d.advance_deducted !== cur.advance_deducted) {
+      return c.json({ success: false, error: 'Advance recovery of a paid salary cannot be edited. Cancel it and record it again.' }, 409);
+    }
+
+    await db.batch([
+      db.prepare(`UPDATE salary_payments SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`).bind(...vals),
+      ...extra,
+    ]);
 
     const row = await db.prepare(`SELECT * FROM salary_payments WHERE id = ?`).bind(id).first();
     return c.json({ success: true, data: row });

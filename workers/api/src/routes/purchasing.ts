@@ -391,6 +391,7 @@ const ReceiptSchema = z.object({
     quantity: z.number().positive(),
     batch_number: z.string().optional(),
     expiry_date: z.string().optional(),
+    shed: z.enum(['HR', 'LR']).optional(), // feed only: which shed receives it; otherwise it waits unallocated
   })).min(1),
 });
 
@@ -417,6 +418,7 @@ purchasing.post('/orders/:id/receive', async (c) => {
       const outstanding = l.quantity_ordered - l.quantity_received;
       if (rl.quantity > outstanding + 1e-9) return c.json({ success: false, error: `Cannot receive ${rl.quantity} of ${l.item_name}; only ${outstanding} outstanding` }, 422);
       if (l.category === 'medicine' && !rl.expiry_date) return c.json({ success: false, error: `Expiry date is required for medicine: ${l.item_name}` }, 422);
+      if (l.category === 'medicine' && rl.expiry_date && rl.expiry_date < (d.receipt_date ?? today())) return c.json({ success: false, code: 'expired_batch', error: `${l.item_name} is already expired and cannot be received into stock` }, 422);
       if ((l.category === 'medicine' || l.category === 'feed' || l.category === 'other' || l.category === 'cleaning_material' || l.category === 'veterinary' || l.category === 'equipment' || l.category === 'tools' || l.category === 'spare_parts') && !l.item_id) {
         return c.json({ success: false, error: `${l.item_name} is not linked to a stock item, so it cannot be received into stock. Link it to an item first.` }, 422);
       }
@@ -438,9 +440,10 @@ purchasing.post('/orders/:id/receive', async (c) => {
           .bind(generateId(), user.company_id, l.item_id, rl.batch_number ?? null, po.supplier_id, date, rl.expiry_date ?? null, rl.quantity, l.unit_cost, rl.quantity));
         stmts.push(db.prepare(`UPDATE medicine_items SET current_stock = current_stock + ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(rl.quantity, ts, l.item_id, user.company_id));
       } else if (l.category === 'feed') {
-        stmts.push(db.prepare(`INSERT INTO feed_transactions (id, company_id, feed_item_id, transaction_type, quantity, unit_cost, supplier_id, reference, transaction_date) VALUES (?,?,?,'purchase',?,?,?,?,?)`)
-          .bind(generateId(), user.company_id, l.item_id, rl.quantity, l.unit_cost, po.supplier_id, po.po_number, date));
+        stmts.push(db.prepare(`INSERT INTO feed_transactions (id, company_id, feed_item_id, transaction_type, quantity, unit_cost, supplier_id, reference, transaction_date, shed) VALUES (?,?,?,'purchase',?,?,?,?,?,?)`)
+          .bind(generateId(), user.company_id, l.item_id, rl.quantity, l.unit_cost, po.supplier_id, po.po_number, date, rl.shed ?? null));
         stmts.push(db.prepare(`UPDATE feed_items SET current_stock = current_stock + ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(rl.quantity, ts, l.item_id, user.company_id));
+        stmts.push(db.prepare(`INSERT INTO feed_shed_stock (company_id, feed_item_id, shed, quantity, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(company_id, feed_item_id, shed) DO UPDATE SET quantity = quantity + excluded.quantity, updated_at = excluded.updated_at`).bind(user.company_id, l.item_id, rl.shed ?? 'NONE', rl.quantity, ts));
       } else {
         stmts.push(db.prepare(`INSERT INTO inventory_transactions (id, company_id, item_id, transaction_type, transaction_date, quantity, unit_cost, total_cost, reference_type, reference_id, created_by) VALUES (?,?,?,'purchase',?,?,?,?,'purchase_order',?,?)`)
           .bind(generateId(), user.company_id, l.item_id, date, rl.quantity, l.unit_cost, rl.quantity * l.unit_cost, po.id, user.id));

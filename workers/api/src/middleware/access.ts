@@ -27,6 +27,7 @@ export const PRIVATE_GET_PREFIXES = [
   '/api/v1/dashboard',
   '/api/v1/auth/audit-log',
   '/api/v1/records',
+  '/api/v1/purchasing',
 ];
 // Routes that must be reachable without a session.
 const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);
@@ -152,4 +153,58 @@ export async function auditMutations(c: Context<Env>, next: Next) {
     admin, action: method, module, record_id: id, method, path: c.req.path, http_status: status,
     success: status < 400, ip: clientIp(c.req.raw), old_data: oldData, new_data: body,
   });
+}
+
+// ── Public read-only responses never carry commercial or financial values ────────────────
+// Public visitors may see stock, animals and production, but not what things cost, who supplied them,
+// or what was earned. These keys are removed from every JSON body served without an admin session.
+const PUBLIC_HIDDEN_KEYS = new Set([
+  'unit_cost', 'total_cost', 'cost', 'bill_id', 'supplier_id', 'supplier_name', 'purchase_price', 'seller_id',
+  'rate_per_unit', 'total_amount', 'amount_received', 'total_revenue', 'total_value', 'unit_price',
+  'price', 'price_per_unit', 'purchase_cost', 'sale_price', 'selling_price', 'balance_due', 'paid_amount',
+  'salary', 'base_salary', 'daily_wage', 'phone', 'email', 'address', 'aadhaar', 'pan',
+]);
+function scrub(v: unknown, money = true): unknown {
+  if (Array.isArray(v)) return v.map(x => scrub(x, money));
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (!PUBLIC_HIDDEN_KEYS.has(k) && !(money && k === 'total_received')) out[k] = scrub(val, money);
+    return out;
+  }
+  return v;
+}
+export async function scrubPublicResponses(c: Context<Env>, next: Next) {
+  await next();
+  if (c.get('admin')) return;
+  if (c.req.method !== 'GET' || !c.res.ok) return;
+  if (!(c.res.headers.get('content-type') ?? '').includes('application/json')) return;
+  const json = await c.res.clone().json().catch(() => undefined);
+  if (json === undefined) return;
+  const headers = new Headers(c.res.headers); headers.delete('content-length');
+  c.res = new Response(JSON.stringify(scrub(json, !/^\/api\/v1\/(medicines|feed)\b/.test(c.req.path))), { status: c.res.status, headers });
+}
+
+// ── Closed-day lock ─────────────────────────────────────────────────────────────────────
+// Once an administrator has finalised a day (daily_farm_closing.status = 'closed'), new operational records
+// dated that day are refused with 423 until the day is reopened (with a reason, audited).
+// Limits: the date is read from the request body, so edits to an existing record that do not resend its date
+// are not caught, and uploads (multipart) are not inspected.
+const LOCKED_PREFIXES = ['/api/v1/dairy', '/api/v1/feed', '/api/v1/dung', '/api/v1/medicines', '/api/v1/cleaning', '/api/v1/health', '/api/v1/facilities', '/api/v1/breeding'];
+const DAY_KEYS = ['record_date', 'collection_date', 'weigh_date', 'transaction_date', 'sale_date', 'observation_date', 'log_date', 'feed_date', 'event_date', 'distribution_date', 'admin_date', 'adjusted_on', 'transfer_date'];
+export async function closedDayGuard(c: Context<Env>, next: Next) {
+  const m = c.req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS' || !c.get('admin') || !underPrefix(c.req.path, LOCKED_PREFIXES)) return next();
+  if (!(c.req.header('content-type') ?? '').includes('application/json')) return next();
+  const body: any = await c.req.raw.clone().json().catch(() => null);
+  if (!body || typeof body !== 'object') return next();
+  const dates = new Set<string>();
+  for (const k of DAY_KEYS) if (typeof body[k] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(body[k])) dates.add(body[k].slice(0, 10));
+  if (dates.size === 0) return next();
+  const co = c.get('user')?.company_id;
+  if (!co) return next();
+  for (const d of dates) {
+    const row = await c.env.DB.prepare(`SELECT 1 AS x FROM daily_farm_closing WHERE company_id = ? AND closing_date = ? AND status = 'closed'`).bind(co, d).first();
+    if (row) return c.json({ success: false, code: 'day_closed', error: `${d} has been closed. Reopen the day (with a reason) before adding or changing records for it.` }, 423);
+  }
+  return next();
 }

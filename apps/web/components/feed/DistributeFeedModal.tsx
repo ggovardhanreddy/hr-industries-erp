@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { SHEDS } from '@/lib/sheds';
 import { X, Truck } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useQuery } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ export function DistributeFeedModal({ onClose }: Props) {
     distribution_date: today,
     session: 'morning',
     quantity: '',
+    shed: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -34,6 +36,7 @@ export function DistributeFeedModal({ onClose }: Props) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.feed_item_id) { setError('Please select a feed item'); return; }
+    if (!form.shed) { setError('Please choose the shed'); return; }
     if (!form.quantity || Number(form.quantity) <= 0) { setError('Quantity is required'); return; }
     setLoading(true);
     setError('');
@@ -45,6 +48,7 @@ export function DistributeFeedModal({ onClose }: Props) {
         distribution_date: form.distribution_date,
         session: form.session,
         quantity: Number(form.quantity),
+        shed: form.shed,
       });
       onClose();
     } catch (err: any) {
@@ -68,6 +72,20 @@ export function DistributeFeedModal({ onClose }: Props) {
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && <p className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{error}</p>}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Shed <span className="text-red-500">*</span></label>
+            <select
+              required
+              className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#176B4A] outline-none"
+              value={form.shed}
+              onChange={e => setForm(f => ({ ...f, shed: e.target.value }))}
+            >
+              <option value="">Select shed…</option>
+              {SHEDS.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}
+            </select>
+            <p className="text-xs text-gray-400 mt-1">Feed stock is kept separately for each shed.</p>
+          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Feed Item <span className="text-red-500">*</span></label>

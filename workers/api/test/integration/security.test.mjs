@@ -22,7 +22,7 @@ before(async () => {
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 test('TEST 1: public user can read permitted data without logging in', async () => {
-  for (const p of ['/api/v1/dairy/cows', '/api/v1/medicines/items', '/api/v1/feed/items', '/api/v1/health/dashboard', '/api/v1/purchasing/suppliers', '/api/v1/auth/me']) {
+  for (const p of ['/api/v1/dairy/cows', '/api/v1/medicines/items', '/api/v1/feed/items', '/api/v1/health/dashboard', '/api/v1/auth/me']) {
     const r = await pub.call('GET', p);
     assert.equal(r.status, 200, `${p} -> ${r.status} ${JSON.stringify(r.json)}`);
   }
@@ -30,7 +30,7 @@ test('TEST 1: public user can read permitted data without logging in', async () 
 });
 
 test('TEST 1b: sensitive modules are NOT public (employees, finance, documents, partners, dashboard, backups, audit log)', async () => {
-  for (const p of ['/api/v1/employees', '/api/v1/finance/bills', '/api/v1/finance/payments', '/api/v1/documents', '/api/v1/partners', '/api/v1/dashboard/summary', '/api/v1/backups', '/api/v1/auth/audit-log', '/api/v1/sales', '/api/v1/notifications']) {
+  for (const p of ['/api/v1/employees', '/api/v1/finance/bills', '/api/v1/finance/payments', '/api/v1/documents', '/api/v1/partners', '/api/v1/dashboard/summary', '/api/v1/backups', '/api/v1/auth/audit-log', '/api/v1/sales', '/api/v1/notifications', '/api/v1/purchasing/suppliers']) {
     const r = await pub.call('GET', p);
     assert.equal(r.status, 401, `${p} must require admin, got ${r.status}`);
     assert.equal(r.json.code, 'admin_required');

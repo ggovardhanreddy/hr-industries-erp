@@ -32,7 +32,7 @@ test('prescription with only required fields, then a confirmed administration de
 
 test('feed distribution to a shed works and reduces stock', async () => {
   const f = (await a.call('POST', '/api/v1/feed/items', { name: 'Cattle feed', category: 'cattle_feed', unit: 'kg' })).json.data.id;
-  assert.equal((await a.call('POST', '/api/v1/feed/transactions', { feed_item_id: f, transaction_type: 'purchase', transaction_date: '2026-02-01', quantity: 500 })).status, 201);
+  assert.equal((await a.call('POST', '/api/v1/feed/transactions', { feed_item_id: f, transaction_type: 'purchase', transaction_date: '2026-02-01', quantity: 500, shed: 'HR' })).status, 201);
   assert.equal((await a.call('POST', '/api/v1/feed/distribution', { feed_item_id: f, entity_type: 'shed', entity_id: 'HR', distribution_date: '2026-02-02', quantity: 100 })).status, 201);
   assert.equal(one(`SELECT current_stock s FROM feed_items WHERE id=?`, f).s, 400);
 });

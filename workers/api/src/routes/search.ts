@@ -14,12 +14,12 @@ interface Hit { type: string; id: string; title: string; subtitle?: string; href
 const GROUP_ROLES: Record<string, string[]> = {
   animals: ['owner', 'partner', 'public'],
   stock: ['owner', 'partner', 'public'],
-  suppliers: ['owner', 'partner', 'public'],
+  suppliers: ['owner', 'partner'],
   people: ['owner', 'partner'],
   work: ['owner', 'partner', 'public'],
   notes: ['owner', 'partner', 'public'],
   documents: ['owner', 'partner'],
-  purchasing: ['owner', 'partner', 'public'],
+  purchasing: ['owner', 'partner'],
 };
 
 search.get('/', async (c) => {
