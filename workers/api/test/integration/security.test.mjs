@@ -175,6 +175,7 @@ test('TEST 5/6/7 cow lifecycle: archive keeps history, hidden from active list, 
   assert.equal(arch.status, 200); assert.equal(arch.json.archived, true);
   const active = await pub.call('GET', '/api/v1/dairy/cows');
   assert.ok(!active.json.data.some((x) => x.id === cow.id), 'archived cow is not in the active list');
+  assert.equal((await pub.call('GET', '/api/v1/dairy/cows?archived=true')).status, 401, 'archive view is admin-only');
   const archived = await a.call('GET', '/api/v1/dairy/cows?archived=true');
   const row = archived.json.data.find((x) => x.id === cow.id);
   assert.ok(row); assert.equal(row.status, 'pregnant', 'status is preserved, not overwritten');

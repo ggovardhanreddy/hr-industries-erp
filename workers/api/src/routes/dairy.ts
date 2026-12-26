@@ -76,6 +76,9 @@ dairy.get('/cows', async (c) => {
     const db = c.env.DB;
     const { status, shed, archived } = c.req.query();
 
+    if (archived === 'true' && !c.get('admin')) {
+      return c.json({ success: false, error: 'Administrator sign-in required to view archived cows', code: 'admin_required' }, 401);
+    }
     // Archived cows are never in the normal list; ?archived=true is the explicit archive view.
     let query = `SELECT * FROM cows WHERE company_id = ? AND deleted_at ${archived === 'true' ? 'IS NOT NULL' : 'IS NULL'}`;
     const binds: unknown[] = [user.company_id];
