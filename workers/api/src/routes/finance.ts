@@ -417,6 +417,9 @@ finance.post('/payments/:id/approve', async (c) => {
     const paymentId = c.req.param('id');
     const body = await c.req.json() as { vote: string; comment?: string };
 
+    // Accept the web's 'approve'/'reject' as well as 'approved'/'rejected'.
+    if (body.vote === 'approve') body.vote = 'approved';
+    if (body.vote === 'reject') body.vote = 'rejected';
     if (!['approved', 'rejected'].includes(body.vote)) {
       return c.json({ success: false, error: 'vote must be "approved" or "rejected"' }, 400);
     }
@@ -628,5 +631,136 @@ finance.get('/pl', async (c) => {
     return c.json({ success: false, error: 'Failed to generate P&L' }, 500);
   }
 });
+
+// ── Parties & bank accounts (company scoped) ─────────────────────────────────
+
+const PartySchema = z.object({
+  name: z.string().trim().min(1),
+  code: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  address: z.string().optional(),
+  gst_number: z.string().optional(),
+  industry: z.enum(['dairy', 'poultry', 'paper', 'shared']).optional(),
+  category: z.string().optional(),
+  opening_balance: z.number().optional(),
+  notes: z.string().optional(),
+});
+
+for (const [path, table, label] of [['suppliers', 'suppliers', 'supplier'], ['customers', 'customers', 'customer']] as const) {
+  finance.get(`/${path}`, async (c) => {
+    try {
+      const user = c.get('user');
+      const rows = await c.env.DB
+        .prepare(`SELECT * FROM ${table} WHERE company_id = ? AND deleted_at IS NULL AND is_active = 1 ORDER BY name LIMIT 500`)
+        .bind(user.company_id).all();
+      return c.json({ success: true, data: rows.results });
+    } catch {
+      return c.json({ success: false, error: `Failed to fetch ${path}` }, 500);
+    }
+  });
+
+  finance.post(`/${path}`, async (c) => {
+    try {
+      const user = c.get('user');
+      let body: unknown;
+      try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Invalid JSON body' }, 400); }
+      const parsed = PartySchema.safeParse(body);
+      if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 422);
+      const d = parsed.data;
+      const dup = await c.env.DB
+        .prepare(`SELECT id FROM ${table} WHERE company_id = ? AND lower(name) = lower(?) AND deleted_at IS NULL`)
+        .bind(user.company_id, d.name).first();
+      if (dup) return c.json({ success: false, error: `A ${label} with this name already exists` }, 409);
+      const id = generateId();
+      const ts = now();
+      await c.env.DB
+        .prepare(
+          `INSERT INTO ${table} (id, company_id, name, code, phone, email, address, gst_number, industry, category, opening_balance, notes, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(id, user.company_id, d.name, d.code ?? null, d.phone ?? null, d.email ?? null, d.address ?? null,
+          d.gst_number ?? null, d.industry ?? 'shared', d.category ?? null, d.opening_balance ?? 0, d.notes ?? null, ts, ts)
+        .run();
+      const row = await c.env.DB.prepare(`SELECT * FROM ${table} WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
+      return c.json({ success: true, data: row }, 201);
+    } catch {
+      return c.json({ success: false, error: `Failed to create ${label}` }, 500);
+    }
+  });
+}
+
+const BankAccountSchema = z.object({
+  name: z.string().trim().min(1),
+  account_number: z.string().optional(),
+  bank_name: z.string().optional(),
+  branch: z.string().optional(),
+  ifsc_code: z.string().optional(),
+  account_type: z.string().optional(),
+  opening_balance: z.coerce.number().optional(),
+});
+
+finance.get('/bank-accounts', async (c) => {
+  try {
+    const user = c.get('user');
+    const rows = await c.env.DB
+      .prepare(`SELECT * FROM bank_accounts WHERE company_id = ? AND is_active = 1 ORDER BY name`)
+      .bind(user.company_id).all();
+    return c.json({ success: true, data: rows.results });
+  } catch {
+    return c.json({ success: false, error: 'Failed to fetch bank accounts' }, 500);
+  }
+});
+
+finance.post('/bank-accounts', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    let body: unknown;
+    try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Invalid JSON body' }, 400); }
+    const parsed = BankAccountSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 422);
+    const d = parsed.data;
+    const id = generateId();
+    const accountId = generateId();
+    const ts = now();
+    const code = `BANK-${id.slice(0, 6).toUpperCase()}`;
+    // Every bank account needs a ledger account; create both atomically.
+    await db.batch([
+      db.prepare(
+        `INSERT INTO accounts (id, company_id, code, name, account_type, industry, is_bank, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'asset', 'shared', 1, ?, ?)`,
+      ).bind(accountId, user.company_id, code, d.name, ts, ts),
+      db.prepare(
+        `INSERT INTO bank_accounts (id, company_id, account_id, name, account_number, bank_name, branch, ifsc_code, account_type, opening_balance, current_balance, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(id, user.company_id, accountId, d.name, d.account_number ?? null, d.bank_name ?? null, d.branch ?? null,
+        d.ifsc_code ?? null, d.account_type ?? 'current', d.opening_balance ?? 0, d.opening_balance ?? 0, ts, ts),
+    ]);
+    const row = await db.prepare(`SELECT * FROM bank_accounts WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
+    return c.json({ success: true, data: row }, 201);
+  } catch {
+    return c.json({ success: false, error: 'Failed to create bank account' }, 500);
+  }
+});
+
+finance.patch('/bills/:id/approve', async (c) => {
+  try {
+    const user = c.get('user');
+    const db = c.env.DB;
+    const id = c.req.param('id');
+    const bill = await db.prepare(`SELECT id, status FROM bills WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<{ id: string; status: string }>();
+    if (!bill) return c.json({ success: false, error: 'Bill not found' }, 404);
+    if (!['draft', 'pending'].includes(bill.status)) {
+      return c.json({ success: false, error: `Bill is already ${bill.status}` }, 409);
+    }
+    await db.prepare(`UPDATE bills SET status = 'approved', updated_at = ? WHERE id = ? AND company_id = ?`).bind(now(), id, user.company_id).run();
+    const row = await db.prepare(`SELECT * FROM bills WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
+    return c.json({ success: true, data: row });
+  } catch {
+    return c.json({ success: false, error: 'Failed to approve bill' }, 500);
+  }
+});
+
 
 export default finance;

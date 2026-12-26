@@ -32,7 +32,7 @@ export function CreatePayrollModal({ onClose }: CreatePayrollModalProps) {
   /* Load employees for the dropdown */
   const { data: empData } = useQuery({
     queryKey: ['hr-employees-list'],
-    queryFn: () => api.get<any>('/api/v1/hr/employees'),
+    queryFn: () => api.get<any>('/api/v1/employees'),
   });
 
   const employees: any[] = Array.isArray(empData) ? empData : (empData as any)?.data ?? [];
@@ -41,8 +41,9 @@ export function CreatePayrollModal({ onClose }: CreatePayrollModalProps) {
   useEffect(() => {
     if (!form.emp_id) return;
     const emp = employees.find((e: any) => e.id === form.emp_id);
-    if (emp?.salary) {
-      setForm((p) => ({ ...p, basic_pay: String(emp.salary) }));
+    const sal = emp?.base_salary ?? emp?.salary;
+    if (sal) {
+      setForm((p) => ({ ...p, basic_pay: String(sal) }));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.emp_id]);
@@ -58,7 +59,16 @@ export function CreatePayrollModal({ onClose }: CreatePayrollModalProps) {
 
   const mutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      api.post<any>('/api/v1/hr/payroll', payload),
+      api.post<any>(`/api/v1/employees/${payload.emp_id}/salary`, {
+        payment_month: payload.month,
+        payment_date: new Date().toISOString().slice(0, 10),
+        basic_salary: payload.basic_pay,
+        deductions: payload.deductions,
+        advance_deducted: payload.advances,
+        net_salary: payload.net_pay,
+        status: 'draft',
+        notes: [payload.notes, `Working days ${payload.working_days}, present ${payload.present_days}`].filter(Boolean).join(' | '),
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hr-payroll'] });
       setSuccess(true);
