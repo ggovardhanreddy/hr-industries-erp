@@ -56,7 +56,7 @@ It runs each file, then checks that every column and key table exists, and fails
 First-time setup after the deploy that applies migration `0012_admin_auth.sql`:
 
 ```
-node scripts/provision-admins.mjs          # needs wrangler logged in (CLOUDFLARE_API_TOKEN) ; prompts for 3 passwords
+node scripts/provision-admins.mjs          # needs wrangler logged in (CLOUDFLARE_API_TOKEN) ; prompts for 3 passwords, 4-12 characters each
 ```
 
 Until this is run nobody can sign in and the site is read-only for everyone.

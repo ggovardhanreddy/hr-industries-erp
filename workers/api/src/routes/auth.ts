@@ -3,7 +3,7 @@ import { setCookie, deleteCookie } from 'hono/cookie';
 import { z } from 'zod';
 import { type Env } from '../lib/db';
 import {
-  SESSION_COOKIE, MAX_FAILED_ATTEMPTS, LOCK_MINUTES, IP_FAILURE_LIMIT, MIN_PASSWORD_LENGTH,
+  SESSION_COOKIE, MAX_FAILED_ATTEMPTS, LOCK_MINUTES, IP_FAILURE_LIMIT, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH,
   verifyAdminPassword, hashAdminPassword, burnPasswordCheck, createSession, writeAudit, clientIp,
 } from '../lib/admin';
 import { extractToken } from '../middleware/access';
@@ -96,12 +96,12 @@ auth.post('/logout', async (c) => {
   return c.json({ success: true });
 });
 
-const ChangePw = z.object({ current_password: z.string().min(1), new_password: z.string().min(MIN_PASSWORD_LENGTH).max(256) });
+const ChangePw = z.object({ current_password: z.string().min(1), new_password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH) });
 auth.post('/change-password', async (c) => {
   const a = c.get('admin');
   if (!a) return c.json({ success: false, error: 'Administrator sign-in required', code: 'admin_required' }, 401);
   const parsed = ChangePw.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ success: false, error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters` }, 400);
+  if (!parsed.success) return c.json({ success: false, error: `New password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters` }, 400);
   const { current_password, new_password } = parsed.data;
   const row = await c.env.DB.prepare(`SELECT password_hash FROM admin_users WHERE id = ?`).bind(a.admin_id).first<{ password_hash: string }>();
   if (!row || !(await verifyAdminPassword(current_password, row.password_hash))) {

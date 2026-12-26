@@ -229,13 +229,13 @@ test('expired session is rejected', async () => {
 test('change password: wrong current refused, short refused, works, old password dead, other sessions revoked', async () => {
   const a = mk(); a.state.ip = '10.9.9.1'; await a.login('Hemanth', TEST_ADMINS.Hemanth);
   const other = mk(); other.state.ip = '10.9.9.2'; await other.login('Hemanth', TEST_ADMINS.Hemanth);
-  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: 'wrong', new_password: 'a-brand-new-password-1' })).status, 403);
-  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: TEST_ADMINS.Hemanth, new_password: 'short' })).status, 400);
-  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: TEST_ADMINS.Hemanth, new_password: 'a-brand-new-password-1' })).status, 200);
+  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: 'wrong', new_password: 'NewPass#2026' })).status, 403);
+  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: TEST_ADMINS.Hemanth, new_password: 'abc' })).status, 400);
+  assert.equal((await a.call('POST', '/api/v1/auth/change-password', { current_password: TEST_ADMINS.Hemanth, new_password: 'NewPass#2026' })).status, 200);
   assert.equal((await other.call('POST', '/api/v1/tasks', { title: 'x' })).status, 401, 'other sessions revoked');
   const fresh = mk(); fresh.state.ip = '10.9.9.3';
   assert.equal((await fresh.login('Hemanth', TEST_ADMINS.Hemanth)).status, 401, 'old password no longer works');
-  assert.equal((await fresh.login('Hemanth', 'a-brand-new-password-1')).status, 200);
+  assert.equal((await fresh.login('Hemanth', 'NewPass#2026')).status, 200);
   assert.ok(!d1.raw.prepare(`SELECT password_hash h FROM admin_users WHERE username='Hemanth'`).get().h.includes('a-brand-new'), 'hash only');
 });
 
@@ -268,7 +268,7 @@ test('audit log: records admin, action, module, record, old/new values, no secre
   // secrets never stored
   const raw = JSON.stringify(d1.raw.prepare(`SELECT * FROM admin_audit_log`).all());
   for (const pw of Object.values(TEST_ADMINS)) assert.ok(!raw.includes(pw), 'no plaintext password in audit log');
-  assert.ok(!raw.includes('a-brand-new-password-1'));
+  assert.ok(!raw.includes('NewPass#2026'));
   // public cannot read it, and there is no API to edit or delete it
   assert.equal((await pub.call('GET', '/api/v1/auth/audit-log')).status, 401);
   for (const m of ['PATCH', 'PUT', 'DELETE']) assert.ok([404, 405].includes((await a.call(m, '/api/v1/auth/audit-log', {})).status));
@@ -299,23 +299,43 @@ test('provision-admins.mjs: output verifies at login, rejects unknown/short pass
   d.raw.exec(`INSERT INTO companies (id,name) VALUES ('x','x'); INSERT INTO users (id,email,password_hash,full_name) VALUES ('u','o@x.in','x','O');
     INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('p','comp-hrind-001','u','O','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');`);
   const env2 = { DB: d, STORAGE: makeR2() };
-  const run = (extra = [], pw = { ADMIN_PASSWORD_HEMANTH: 'provisioned-Hemanth-pw1', ADMIN_PASSWORD_GOVARDHAN: 'provisioned-Govardhan-pw1', ADMIN_PASSWORD_LOHITHA: 'provisioned-Lohitha-pw1' }) =>
+  const run = (extra = [], pw = { ADMIN_PASSWORD_HEMANTH: 'Prov-Hem-1', ADMIN_PASSWORD_GOVARDHAN: 'Prov-Gov-1', ADMIN_PASSWORD_LOHITHA: 'Prov-Loh-1' }) =>
     spawnSync('node', ['../../scripts/provision-admins.mjs', '--sql-only', ...extra], { env: { ...process.env, ...pw }, encoding: 'utf8' });
   const out = run();
   assert.equal(out.status, 0, out.stderr);
-  assert.ok(!out.stdout.includes('provisioned-Hemanth-pw1') && !out.stderr.includes('provisioned-'), 'no plaintext in output');
+  assert.ok(!out.stdout.includes('Prov-Hem-1') && !out.stderr.includes('Prov-'), 'no plaintext in output');
   d.raw.exec(out.stdout);
   assert.equal(d.raw.prepare(`SELECT COUNT(*) n FROM admin_users`).get().n, 3);
   const c = makeClient(app, env2);
-  assert.equal((await c.login('Lohitha', 'provisioned-Lohitha-pw1')).status, 200, 'script hash is accepted by the Worker');
+  assert.equal((await c.login('Lohitha', 'Prov-Loh-1')).status, 200, 'script hash is accepted by the Worker');
   c.logout();
   assert.equal((await c.login('Lohitha', 'wrong-wrong-wrong')).status, 401);
   // re-provisioning resets password, clears lock, revokes sessions
-  const again = run(['--only', 'Lohitha'], { ADMIN_PASSWORD_LOHITHA: 'provisioned-Lohitha-new2' });
+  const again = run(['--only', 'Lohitha'], { ADMIN_PASSWORD_LOHITHA: 'Prov-Loh-2' });
   d.raw.exec(again.stdout);
   assert.equal(d.raw.prepare(`SELECT COUNT(*) n FROM admin_users`).get().n, 3, 'still exactly three');
-  assert.equal((await makeClient(app, env2).login('Lohitha', 'provisioned-Lohitha-new2')).status, 200);
+  assert.equal((await makeClient(app, env2).login('Lohitha', 'Prov-Loh-2')).status, 200);
   // short password and unknown administrator are refused
-  assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'short', ADMIN_PASSWORD_GOVARDHAN: 'x', ADMIN_PASSWORD_LOHITHA: 'x' }).status, 2);
+  assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'abc', ADMIN_PASSWORD_GOVARDHAN: 'x', ADMIN_PASSWORD_LOHITHA: 'x' }).status, 2);
+  assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'thirteen-chars', ADMIN_PASSWORD_GOVARDHAN: 'x1234', ADMIN_PASSWORD_LOHITHA: 'x1234' }).status, 2, 'over 12 refused');
+  assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'abcd', ADMIN_PASSWORD_GOVARDHAN: '12charsExact', ADMIN_PASSWORD_LOHITHA: 'x1234' }).status, 0, '4 and 12 accepted');
   assert.equal(run(['--only', 'Mallory']).status, 2);
+});
+
+test('REGRESSION: a user-less partner row in another company must not decide which company is shown or written', async () => {
+  const d = makeD1(); migrate(d);
+  d.raw.exec(`INSERT INTO users (id,email,password_hash,full_name) VALUES ('u','o@x.in','x','O');
+    INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('real','comp-hrind-001','u','O','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO companies (id,name) VALUES ('zz','Other');
+    INSERT INTO partners (rowid,id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES (-5,'orphan','zz',NULL,'Orphan','z@x.in','owner',0,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO cows (id,company_id,cow_id,name,status) VALUES ('cow-1','comp-hrind-001','C1','Existing','active');`);
+  const e = { DB: d, STORAGE: makeR2() };
+  await seedAdmins(d, (await import('../../.test-build/lib/admin.js')).hashAdminPassword);
+  const c = makeClient(app, e);
+  assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'public sees the real company data');
+  await c.login('Hemanth', TEST_ADMINS.Hemanth);
+  assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'admin sees it too');
+  const made = await c.call('POST', '/api/v1/dairy/cows', { cow_id: 'C2', name: 'New' });
+  assert.equal(made.status, 201);
+  assert.equal(d.raw.prepare(`SELECT company_id c FROM cows WHERE cow_id='C2'`).get().c, 'comp-hrind-001', 'written to the right company');
 });

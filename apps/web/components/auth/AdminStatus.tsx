@@ -51,8 +51,8 @@ function ChangePassword({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 space-y-3">
         <h2 className="font-semibold text-gray-900">Change password</h2>
         <label className="block text-sm text-gray-700">Current password<input className={input} type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required /></label>
-        <label className="block text-sm text-gray-700">New password (min 12 characters)<input className={input} type="password" autoComplete="new-password" minLength={12} value={next} onChange={(e) => setNext(e.target.value)} required /></label>
-        <label className="block text-sm text-gray-700">Repeat new password<input className={input} type="password" autoComplete="new-password" minLength={12} value={again} onChange={(e) => setAgain(e.target.value)} required /></label>
+        <label className="block text-sm text-gray-700">New password (4–12 characters)<input className={input} type="password" autoComplete="new-password" minLength={4} maxLength={12} value={next} onChange={(e) => setNext(e.target.value)} required /></label>
+        <label className="block text-sm text-gray-700">Repeat new password<input className={input} type="password" autoComplete="new-password" minLength={4} maxLength={12} value={again} onChange={(e) => setAgain(e.target.value)} required /></label>
         {msg && <p role="alert" className={`text-sm rounded-lg px-3 py-2 ${msg.ok ? 'text-emerald-800 bg-emerald-50' : 'text-red-700 bg-red-50'}`}>{msg.text}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-700">Close</button>

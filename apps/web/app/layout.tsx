@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AdminAuthProvider } from '@/components/auth/AdminAuth';
+import { InstallPrompt } from '@/components/marketing/InstallPrompt';
 
 export const runtime = 'edge';
 
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
   authors: [{ name: 'HR Industries' }],
   robots: 'index, follow',
   manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 
 export default function RootLayout({
@@ -27,7 +29,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
-      <body><AdminAuthProvider>{children}</AdminAuthProvider></body>
+      <body><AdminAuthProvider>{children}<InstallPrompt /></AdminAuthProvider></body>
     </html>
   );
 }
