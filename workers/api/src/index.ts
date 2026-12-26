@@ -36,6 +36,7 @@ import breedingRoutes from './routes/breeding';
 import backupRoutes from './routes/backup';
 import mediaRoutes from './routes/media';
 import { accessControl, auditMutations } from './middleware/access';
+import { isAllowedOrigin } from './lib/origins';
 
 const app = new Hono<Env>();
 
@@ -45,17 +46,7 @@ app.use(
   cors({
     origin: (origin) => {
       if (!origin) return '*'; // curl / server-to-server
-      // Exact allowed origins
-      const allowed = [
-        'https://hrgroups.reddivaripalli.com',
-        'https://hrgroups.pages.dev',
-        'http://localhost:3000',
-        'http://localhost:3001',
-        'http://localhost:3002',
-      ];
-      if (allowed.includes(origin)) return origin;
-      // Allow any *.hrgroups.pages.dev preview deployment
-      if (origin.endsWith('.hrgroups.pages.dev')) return origin;
+      if (isAllowedOrigin(origin)) return origin;
       return null;
     },
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],

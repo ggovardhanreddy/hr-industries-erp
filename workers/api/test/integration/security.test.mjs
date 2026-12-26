@@ -339,3 +339,18 @@ test('REGRESSION: a user-less partner row in another company must not decide whi
   assert.equal(made.status, 201);
   assert.equal(d.raw.prepare(`SELECT company_id c FROM cows WHERE cow_id='C2'`).get().c, 'comp-hrind-001', 'written to the right company');
 });
+
+test('custom domain origins: hrgroups.dev and www are allowed; look-alikes and other sites are refused', async () => {
+  const a = mk(); a.state.ip = '10.6.6.6'; assert.equal((await a.login('Govardhan', TEST_ADMINS.Govardhan)).status, 200);
+  for (const o of ['https://hrgroups.dev', 'https://www.hrgroups.dev', 'https://hrgroups.pages.dev', 'https://abc123.hrgroups.pages.dev']) {
+    assert.equal((await a.call('POST', '/api/v1/tasks', { title: 't' }, { origin: o })).status, 201, o);
+  }
+  for (const o of ['https://hrgroups.dev.evil.com', 'https://evilhrgroups.dev', 'http://hrgroups.dev.attacker.io', 'https://x.hrgroups.dev', 'https://evil.com.hrgroups.pages.dev.evil.com']) {
+    assert.equal((await a.call('POST', '/api/v1/tasks', { title: 't' }, { origin: o })).status, 403, o);
+  }
+  const pre = await pub.call('OPTIONS', '/api/v1/dairy/cows', undefined, { origin: 'https://hrgroups.dev', 'access-control-request-method': 'POST' });
+  assert.equal(pre.res.headers.get('access-control-allow-origin'), 'https://hrgroups.dev');
+  assert.equal(pre.res.headers.get('access-control-allow-credentials'), 'true');
+  const bad = await pub.call('OPTIONS', '/api/v1/dairy/cows', undefined, { origin: 'https://evil.com', 'access-control-request-method': 'POST' });
+  assert.notEqual(bad.res.headers.get('access-control-allow-origin'), 'https://evil.com');
+});

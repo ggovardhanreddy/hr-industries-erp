@@ -1,6 +1,7 @@
 import { Context, Next } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { type Env, type UserContext } from '../lib/db';
+import { isAllowedOrigin } from '../lib/origins';
 import { SESSION_COOKIE, resolveSession, timingSafeEqual, writeAudit, clientIp, type AdminIdentity } from '../lib/admin';
 
 /**
@@ -26,7 +27,6 @@ export const PRIVATE_GET_PREFIXES = [
 ];
 // Routes that must be reachable without a session.
 const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);
-const ALLOWED_ORIGINS = ['https://hrgroups.reddivaripalli.com', 'https://hrgroups.pages.dev', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
 
 const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
 
@@ -82,7 +82,7 @@ export async function accessControl(c: Context<Env>, next: Next) {
     if (!isRead && !OPEN_PATHS.has(path)) {
       if (viaCookie) {
         const origin = c.req.header('Origin');
-        if (origin && !ALLOWED_ORIGINS.includes(origin) && !origin.endsWith('.hrgroups.pages.dev')) {
+        if (origin && !isAllowedOrigin(origin)) {
           return c.json({ success: false, error: 'Cross-origin request refused' }, 403);
         }
         const csrf = c.req.header('X-CSRF-Token') ?? '';
