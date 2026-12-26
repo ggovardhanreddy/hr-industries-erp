@@ -69,7 +69,7 @@ jobs:
             0001_initial.sql 0002_seed.sql 0003_employees.sql \
             0007_dairy_core.sql 0008_health_monitoring.sql \
             0009_journal_closing_eartag.sql 0010_purchasing_sales_backup.sql \
-            0011_media_medicine_cow.sql 0012_admin_auth.sql 0013_sheds.sql 0014_approval_items.sql 0015_dung_shed_ledger.sql 0016_settlements.sql 0017_documents_lifecycle.sql
+            0011_media_medicine_cow.sql 0012_admin_auth.sql 0013_sheds.sql 0014_approval_items.sql 0015_dung_shed_ledger.sql 0016_settlements.sql 0017_documents_lifecycle.sql 0018_medicine_ledger.sql
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
