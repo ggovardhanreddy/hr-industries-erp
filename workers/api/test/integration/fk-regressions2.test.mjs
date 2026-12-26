@@ -33,3 +33,13 @@ test('calf ear tag change saves', async (t) => {
   const r = await a.call('POST', `/api/v1/dairy/calves/${calf}/ear-tags`, { ear_tag: 'C-9', assigned_date: '2026-03-01' });
   assert.equal(r.status, 201, JSON.stringify(r.json));
 });
+
+test('a made-up employee id is a clear 400, not a 500', async () => {
+  const r = await a.call('POST', '/api/v1/cleaning/logs', { worker_id: 'no-such-person', log_date: '2026-03-01' });
+  assert.equal(r.status, 400); assert.equal(r.json.code, 'invalid_employee'); assert.equal(r.json.field, 'worker_id');
+});
+
+test('a calf shed must be HR or LR', async () => {
+  const r = await a.call('POST', '/api/v1/dairy/calves', { calf_id: 'K9', name: 'x', sex: 'female', birth_date: '2026-01-01', shed: 'Shed C' });
+  assert.equal(r.status, 400);
+});

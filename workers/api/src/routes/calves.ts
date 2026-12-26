@@ -18,7 +18,7 @@ const CalfSchema = z.object({
   birth_weight_kg: z.number().nonnegative().optional(),
   photo_url: z.string().url().optional(),
   additional_photos: z.array(z.string()).optional(),
-  shed: z.string().optional(),
+  shed: z.enum(['HR', 'LR']).optional(),
   status: z.enum(['active', 'weaned', 'sold', 'dead']).optional().default('active'),
   health_status: z.enum(['healthy', 'sick', 'under_treatment', 'recovering']).optional(),
   qr_code: z.string().optional(),

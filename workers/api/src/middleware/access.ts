@@ -208,3 +208,23 @@ export async function closedDayGuard(c: Context<Env>, next: Next) {
   }
   return next();
 }
+
+// ── Employee references are checked up front ─────────────────────────────────────────────
+// Fields that point at an employee must name one that exists; otherwise the database refuses the row and the
+// caller sees a bare 500. Answer 400 with the field name instead.
+const EMP_KEYS = ['worker_id', 'assigned_to', 'verified_by', 'collector_id', 'released_by', 'administered_by', 'recorded_by', 'distributed_by', 'reported_by'];
+export async function employeeRefGuard(c: Context<Env>, next: Next) {
+  const m = c.req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS' || !c.get('admin') || !underPrefix(c.req.path, LOCKED_PREFIXES)) return next();
+  if (!(c.req.header('content-type') ?? '').includes('application/json')) return next();
+  const body: any = await c.req.raw.clone().json().catch(() => null);
+  if (!body || typeof body !== 'object') return next();
+  const co = c.get('user')?.company_id;
+  for (const k of EMP_KEYS) {
+    const v = body[k];
+    if (typeof v !== 'string' || v === '') continue;
+    const row = await c.env.DB.prepare(`SELECT 1 AS x FROM employees WHERE id = ? AND company_id = ?`).bind(v, co).first();
+    if (!row) return c.json({ success: false, code: 'invalid_employee', field: k, error: `${k} does not match any employee` }, 400);
+  }
+  return next();
+}

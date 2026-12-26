@@ -38,7 +38,7 @@ import mediaRoutes from './routes/media';
 import recordsRoutes from './routes/records';
 import approvalsRoutes from './routes/approvals';
 import billingRoutes from './routes/billing';
-import { accessControl, auditMutations, scrubPublicResponses, closedDayGuard } from './middleware/access';
+import { accessControl, auditMutations, scrubPublicResponses, closedDayGuard, employeeRefGuard } from './middleware/access';
 import { isAllowedOrigin } from './lib/origins';
 
 const app = new Hono<Env>();
@@ -92,6 +92,7 @@ app.get('/api/health', (c) => {
 app.use('/api/v1/*', accessControl);
 app.use('/api/v1/*', scrubPublicResponses);
 app.use('/api/v1/*', closedDayGuard);
+app.use('/api/v1/*', employeeRefGuard);
 app.use('/api/v1/*', auditMutations);
 
 // ── API v1 Routes ─────────────────────────────────────────────────────────────
