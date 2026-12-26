@@ -55,8 +55,8 @@ r = await call('POST', `/api/v1/employees/${eid}/salary`, sal); P('payroll: dupl
 r = await call('POST', `/api/v1/employees/${eid}/advances`, { advance_date: '2026-02-05', amount: 500 }); P('payroll: advance', r.status === 201, short(r));
 // approvals / billing / docs verified in suite
 // poultry / paper
-r = await call('POST', '/api/v1/poultry/batches', { batch_number: 'PB1', breed: 'Broiler', initial_count: 100, placement_date: '2026-02-01' }); P('poultry: create batch', r.status === 201, short(r));
-r = await call('POST', '/api/v1/paper/machines', { machine_code: 'M1', name: 'Machine 1' }); P('paper: create machine', r.status === 201, short(r));
+r = await call('POST', '/api/v1/poultry/batches', { batch_id: 'PB1', batch_name: 'Batch 1', arrival_date: '2026-02-01', initial_quantity: 100 }); P('poultry: create batch', r.status === 201, short(r));
+r = await call('POST', '/api/v1/paper/machines', { machine_id: 'M1', machine_name: 'Machine 1' }); P('paper: create machine', r.status === 201, short(r));
 // purchasing
 r = await call('POST', '/api/v1/purchasing/orders', { supplier_id: 's1', order_date: '2026-02-01', lines: [] }); P('purchasing: create PO route exists', r.status !== 404, short(r));
 // permissions
