@@ -321,3 +321,21 @@ test('provision-admins.mjs: output verifies at login, rejects unknown/short pass
   assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'abcd', ADMIN_PASSWORD_GOVARDHAN: '12charsExact', ADMIN_PASSWORD_LOHITHA: 'x1234' }).status, 0, '4 and 12 accepted');
   assert.equal(run(['--only', 'Mallory']).status, 2);
 });
+
+test('REGRESSION: a user-less partner row in another company must not decide which company is shown or written', async () => {
+  const d = makeD1(); migrate(d);
+  d.raw.exec(`INSERT INTO users (id,email,password_hash,full_name) VALUES ('u','o@x.in','x','O');
+    INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('real','comp-hrind-001','u','O','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO companies (id,name) VALUES ('zz','Other');
+    INSERT INTO partners (rowid,id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES (-5,'orphan','zz',NULL,'Orphan','z@x.in','owner',0,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO cows (id,company_id,cow_id,name,status) VALUES ('cow-1','comp-hrind-001','C1','Existing','active');`);
+  const e = { DB: d, STORAGE: makeR2() };
+  await seedAdmins(d, (await import('../../.test-build/lib/admin.js')).hashAdminPassword);
+  const c = makeClient(app, e);
+  assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'public sees the real company data');
+  await c.login('Hemanth', TEST_ADMINS.Hemanth);
+  assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'admin sees it too');
+  const made = await c.call('POST', '/api/v1/dairy/cows', { cow_id: 'C2', name: 'New' });
+  assert.equal(made.status, 201);
+  assert.equal(d.raw.prepare(`SELECT company_id c FROM cows WHERE cow_id='C2'`).get().c, 'comp-hrind-001', 'written to the right company');
+});

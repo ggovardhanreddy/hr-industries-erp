@@ -30,15 +30,26 @@ const ALLOWED_ORIGINS = ['https://hrgroups.reddivaripalli.com', 'https://hrgroup
 
 const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
 
-const publicCache = new WeakMap<object, UserContext | null>();
+/**
+ * The company every request is scoped to: the first OWNER partner that is linked to a real user.
+ * (Same selection the previous login-free mode used; partner rows with no linked user, such as
+ * seed or orphaned rows, must never decide which company's data is shown or written.)
+ */
+interface CompanyOwner { partner_id: string; company_id: string; user_id: string }
+async function companyOwner(c: Context<Env>): Promise<CompanyOwner | null> {
+  return c.env.DB
+    .prepare(
+      `SELECT p.id AS partner_id, p.company_id, u.id AS user_id
+       FROM partners p JOIN users u ON u.id = p.user_id
+       ORDER BY CASE WHEN p.role = 'owner' THEN 0 ELSE 1 END
+       LIMIT 1`,
+    )
+    .first<CompanyOwner>();
+}
+
 async function publicIdentity(c: Context<Env>): Promise<UserContext | null> {
-  if (publicCache.has(c.env.DB)) return publicCache.get(c.env.DB)!;
-  const row = await c.env.DB
-    .prepare(`SELECT p.id AS partner_id, p.company_id FROM partners p ORDER BY CASE WHEN p.role='owner' THEN 0 ELSE 1 END LIMIT 1`)
-    .first<{ partner_id: string; company_id: string }>();
-  const u: UserContext | null = row ? { id: 'public', email: '', role: 'public', company_id: row.company_id, partner_id: null } : null;
-  if (u) publicCache.set(c.env.DB, u);
-  return u;
+  const row = await companyOwner(c);
+  return row ? { id: 'public', email: '', role: 'public', company_id: row.company_id, partner_id: null } : null;
 }
 
 declare module 'hono' {
@@ -64,10 +75,8 @@ export async function accessControl(c: Context<Env>, next: Next) {
 
   if (admin) {
     // Admin acts as the company owner for existing permission checks; identity is the admin account.
-    const base = await publicIdentity(c);
-    const ownerRow = await c.env.DB.prepare(`SELECT p.id AS partner_id, p.company_id, p.user_id FROM partners p ORDER BY CASE WHEN p.role='owner' THEN 0 ELSE 1 END LIMIT 1`)
-      .first<{ partner_id: string; company_id: string; user_id: string }>();
-    if (!base || !ownerRow) return c.json({ success: false, error: 'Company not configured' }, 500);
+    const ownerRow = await companyOwner(c);
+    if (!ownerRow) return c.json({ success: false, error: 'Company not configured' }, 500);
     c.set('user', { id: ownerRow.user_id, email: admin.username, role: 'owner', company_id: ownerRow.company_id, partner_id: ownerRow.partner_id });
 
     if (!isRead && !OPEN_PATHS.has(path)) {
