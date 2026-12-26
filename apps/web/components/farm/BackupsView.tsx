@@ -5,13 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { Badge, Btn, Card, Empty, ErrorNote, PageHeader, Table, num, rows } from './farm-ui';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev';
-
-function token(): string | null {
-  const m = document.cookie.match(/hrg_session=([^;]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
-}
-
 export function BackupsView() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -30,9 +23,23 @@ export function BackupsView() {
     qc.invalidateQueries({ queryKey: ['backups'] });
   }
 
+  async function checkRestore(id: string) {
+    setError(null); setMsg(null);
+    try {
+      const d: any = await api.get<any>(`/api/v1/backups/${id}/diff`);
+      const diff: any[] = d?.data ?? [];
+      const missing = diff.filter(t => t.missing > 0);
+      if (missing.length === 0) { setMsg('Nothing is missing: every record in this backup still exists. Newer records were not touched.'); return; }
+      const summary = missing.map(t => `${t.table}: ${t.missing} missing`).join('\n');
+      if (!window.confirm(`These records are in the backup but not in the live data:\n\n${summary}\n\nRestore ONLY the missing records? Existing records are never overwritten or deleted.`)) return;
+      const r: any = await api.post<any>(`/api/v1/backups/${id}/restore-missing`, { confirm: 'RESTORE', tables: missing.map(t => t.table) });
+      setMsg(`Restored ${r?.data?.total ?? 0} missing records.`);
+    } catch (e: any) { setError(e.message || 'Restore check failed'); }
+  }
+
   async function download(id: string) {
     setError(null);
-    const res = await fetch(`${API_URL}/api/v1/backups/${id}/download`, { headers: { Authorization: `Bearer ${token()}` } });
+    const res = await fetch(`/api/v1/backups/${id}/download`, { credentials: 'include' });
     if (!res.ok) { setError('Download failed'); return; }
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a'); a.href = url; a.download = `hr-farms-backup-${id}.json`; a.click(); URL.revokeObjectURL(url);
@@ -54,7 +61,7 @@ export function BackupsView() {
                 <td className="px-4 py-3">{Object.keys(b.tables ?? {}).length}</td>
                 <td className="px-4 py-3">{num(Object.values<number>(b.tables ?? {}).reduce((a, c) => a + c, 0), 0)}</td>
                 <td className="px-4 py-3">{num(b.bytes / 1024, 0)} KB</td>
-                <td className="px-4 py-3 text-right">{b.status === 'verified' && <Btn variant="ghost" onClick={() => download(b.id)}>Download</Btn>}</td>
+                <td className="px-4 py-3 text-right">{b.status === 'verified' && <><Btn variant="ghost" onClick={() => checkRestore(b.id)}>Restore missing</Btn> <Btn variant="ghost" onClick={() => download(b.id)}>Download</Btn></>}</td>
               </tr>))}
           </Table>)}
       </Card>

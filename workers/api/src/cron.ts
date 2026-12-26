@@ -4,7 +4,19 @@
 
 import { type Env, generateId, now, today } from './lib/db';
 
+/** Nightly verified snapshot (about 01:30 IST). Skipped when a verified one already exists from the last 20 hours. */
+async function nightlyBackup(env: Env['Bindings']) {
+  const d = new Date();
+  if (d.getUTCHours() !== 20 || d.getUTCMinutes() >= 15) return;
+  const cos = await env.DB.prepare(`SELECT id FROM companies`).all<{ id: string }>();
+  for (const { id } of cos.results) {
+    const recent = await env.DB.prepare(`SELECT 1 AS x FROM backup_log WHERE company_id = ? AND status = 'verified' AND created_at > datetime('now','-20 hours')`).bind(id).first();
+    if (!recent) { const { createBackup } = await import('./routes/backup'); await createBackup(env, id, null); }
+  }
+}
+
 export async function handleCron(_event: ScheduledEvent, env: Env['Bindings'], _ctx: ExecutionContext): Promise<void> {
+  await nightlyBackup(env).catch((e) => console.error('nightly backup failed', e));
   const db = env.DB;
   const currentTime = now();
   const todayStr = today();
