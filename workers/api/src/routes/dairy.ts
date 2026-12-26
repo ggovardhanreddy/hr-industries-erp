@@ -68,6 +68,9 @@ const BreedingRecordSchema = z.object({
   notes: z.string().optional(),
 });
 
+/** Purchase price and seller are business-confidential: only administrators see them. */
+const stripFinancial = (r: Record<string, unknown>) => { const { purchase_price, seller_id, ...rest } = r; void purchase_price; void seller_id; return rest; };
+
 // ── Cows ──────────────────────────────────────────────────────────────────────
 
 dairy.get('/cows', async (c) => {
@@ -94,7 +97,8 @@ dairy.get('/cows', async (c) => {
     query += ` ORDER BY created_at DESC`;
 
     const rows = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
-    return c.json({ success: true, data: rows.results, count: rows.results.length });
+    const data = c.get('admin') ? rows.results : rows.results.map(stripFinancial);
+    return c.json({ success: true, data, count: data.length });
   } catch (err) {
     console.error('GET /cows error:', err);
     return c.json({ success: false, error: 'Failed to fetch cows' }, 500);
@@ -287,7 +291,7 @@ dairy.get('/cows/:id', async (c) => {
     return c.json({
       success: true,
       data: {
-        ...row,
+        ...(c.get("admin") ? row : stripFinancial(row)),
         today_milk: (milkToday.results[0]?.total_today as number) ?? 0,
         active_prescription_count: (activePrescriptions.results[0]?.count as number) ?? 0,
         next_medicine_due: nextMed.results[0] ?? null,

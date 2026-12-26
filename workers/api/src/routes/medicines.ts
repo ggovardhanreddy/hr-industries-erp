@@ -35,6 +35,8 @@ const MedicineItemSchema = z.object({
   storage_info: z.string().optional(),
   storage_location: z.string().optional(),
   notes: z.string().optional(),
+  precautions: z.string().optional(),
+  instructions: z.string().optional(),
   is_active: z.boolean().optional(),
   photo_url: z.string().nullable().optional(),
 });
@@ -84,6 +86,7 @@ const AdministrationSchema = z.object({
   admin_date: z.string().optional(),
   admin_time: z.string().optional(),
   quantity_used: z.number().positive(),
+  idempotency_key: z.string().max(80).optional(),
 });
 
 // ── Medicine Items ─────────────────────────────────────────────────────────────
@@ -94,22 +97,30 @@ medicines.get('/items', async (c) => {
     const db = c.env.DB;
     const { category, low_stock, include_inactive } = c.req.query();
 
-    let query = `SELECT * FROM medicine_items WHERE company_id = ?`;
+    // Each row carries the figures the inventory table and filters need, computed from the batches and the administration history.
+    let query = `SELECT m.*,
+        COALESCE((SELECT SUM(b.quantity) FROM medicine_batches b WHERE b.medicine_id = m.id), 0) AS total_received,
+        COALESCE((SELECT SUM(a.quantity_used) FROM medicine_administrations a WHERE a.medicine_id = m.id), 0) AS total_administered,
+        COALESCE((SELECT SUM(b.remaining_qty) FROM medicine_batches b WHERE b.medicine_id = m.id AND b.expiry_date IS NOT NULL AND b.expiry_date < date('now')), 0) AS expired_qty,
+        (SELECT MIN(b.expiry_date) FROM medicine_batches b WHERE b.medicine_id = m.id AND b.remaining_qty > 0 AND b.expiry_date >= date('now')) AS nearest_expiry,
+        (SELECT COUNT(*) FROM medicine_batches b WHERE b.medicine_id = m.id AND b.remaining_qty > 0 AND b.expiry_date >= date('now') AND b.expiry_date <= date('now', '+30 days')) AS expiring_batches
+      FROM medicine_items m WHERE m.company_id = ?`;
     const binds: unknown[] = [user.company_id];
     // Archived medicines are hidden unless explicitly requested.
-    if (include_inactive !== 'true') query += ` AND is_active = 1`;
+    if (include_inactive !== 'true') query += ` AND m.is_active = 1`;
 
     if (category) {
-      query += ` AND category = ?`;
+      query += ` AND m.category = ?`;
       binds.push(category);
     }
     if (low_stock === 'true') {
-      query += ` AND current_stock <= reorder_level`;
+      query += ` AND m.current_stock <= m.reorder_level`;
     }
-    query += ` ORDER BY name ASC`;
+    query += ` ORDER BY m.name ASC`;
 
     const rows = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
-    return c.json({ success: true, data: rows.results, count: rows.results.length });
+    const data = rows.results.map((r) => ({ ...r, available_stock: Math.max(0, Number(r.current_stock) - Number(r.expired_qty)) }));
+    return c.json({ success: true, data, count: data.length });
   } catch (err) {
     console.error('GET /medicines/items error:', err);
     return c.json({ success: false, error: 'Failed to fetch medicine items' }, 500);
@@ -152,6 +163,159 @@ medicines.post('/items', async (c) => {
   }
 });
 
+/**
+ * GET /items/:id/summary — the stock picture for one medicine.
+ *   physical stock  = the stock counter (opening batch + received - administered - wastage - expired write-offs +/- adjustments)
+ *   available       = physical stock minus quantity still sitting in expired batches (nothing is reserved by prescriptions)
+ *   unreconciled    = physical stock minus what the batches say is left. Non-zero means older records were never batched.
+ */
+medicines.get('/items/:id/summary', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id');
+  const med = await db.prepare(`SELECT id, name, unit, current_stock, reorder_level, target_stock FROM medicine_items WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<any>();
+  if (!med) return c.json({ success: false, error: 'Medicine item not found' }, 404);
+  const sum = async (sql: string, ...b: unknown[]) => Number((await db.prepare(sql).bind(...b).first<{ v: number | null }>())?.v ?? 0);
+  const opening = await sum(`SELECT SUM(quantity) v FROM medicine_batches WHERE medicine_id = ? AND batch_number = 'OPENING'`, id);
+  const received = await sum(`SELECT SUM(quantity) v FROM medicine_batches WHERE medicine_id = ? AND COALESCE(batch_number,'') <> 'OPENING'`, id);
+  const administered = await sum(`SELECT SUM(quantity_used) v FROM medicine_administrations WHERE medicine_id = ?`, id);
+  const wastage = -await sum(`SELECT SUM(quantity) v FROM medicine_adjustments WHERE medicine_id = ? AND kind = 'wastage'`, id);
+  const expiredWritten = -await sum(`SELECT SUM(quantity) v FROM medicine_adjustments WHERE medicine_id = ? AND kind = 'expired'`, id);
+  const adjustments = await sum(`SELECT SUM(quantity) v FROM medicine_adjustments WHERE medicine_id = ? AND kind = 'adjustment'`, id);
+  const expiredHeld = await sum(`SELECT SUM(remaining_qty) v FROM medicine_batches WHERE medicine_id = ? AND expiry_date IS NOT NULL AND expiry_date < date('now')`, id);
+  const batchesLeft = await sum(`SELECT SUM(remaining_qty) v FROM medicine_batches WHERE medicine_id = ?`, id);
+  const physical = Number(med.current_stock);
+  const available = Math.max(0, physical - expiredHeld);
+  const target = med.target_stock == null ? null : Number(med.target_stock);
+  const status = physical <= 0 ? 'out_of_stock' : expiredHeld >= physical ? 'expired' : available <= Number(med.reorder_level) ? 'low' : 'healthy';
+  return c.json({ success: true, data: {
+    unit: med.unit, opening_stock: opening, total_received: received, total_administered: administered, wastage, expired_written_off: expiredWritten, adjustments,
+    expired_in_stock: expiredHeld, quarantined: 0, reserved: 0, physical_stock: physical, available_stock: available,
+    reorder_level: Number(med.reorder_level), target_stock: target, purchase_requirement: target == null ? null : Math.max(0, target - available),
+    unreconciled: Math.round((physical - batchesLeft) * 1000) / 1000, status,
+  } });
+});
+
+/** GET /items/:id/ledger — every movement, newest first: received (batches), administered, wastage/expired/adjustments. */
+medicines.get('/items/:id/ledger', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id');
+  const med = await db.prepare(`SELECT id FROM medicine_items WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
+  if (!med) return c.json({ success: false, error: 'Medicine item not found' }, 404);
+  const rows = await db.prepare(
+    `SELECT b.purchase_date AS date, CASE WHEN b.batch_number = 'OPENING' THEN 'opening' ELSE 'received' END AS type, b.quantity AS quantity, b.batch_number AS batch, b.expiry_date AS expiry, NULL AS reason, b.created_at AS at
+       FROM medicine_batches b WHERE b.medicine_id = ? AND b.company_id = ?
+     UNION ALL
+     SELECT a.admin_date, 'administered', -a.quantity_used, (SELECT batch_number FROM medicine_batches WHERE id = a.medicine_batch_id), NULL, a.entity_type || ' ' || a.entity_id, a.created_at
+       FROM medicine_administrations a WHERE a.medicine_id = ? AND a.company_id = ?
+     UNION ALL
+     SELECT j.adjusted_on, j.kind, j.quantity, (SELECT batch_number FROM medicine_batches WHERE id = j.batch_id), NULL, j.reason, j.created_at
+       FROM medicine_adjustments j WHERE j.medicine_id = ? AND j.company_id = ?
+     ORDER BY 1 DESC, 7 DESC LIMIT 500`,
+  ).bind(id, user.company_id, id, user.company_id, id, user.company_id).all();
+  return c.json({ success: true, data: rows.results });
+});
+
+const AdjustSchema = z.object({
+  kind: z.enum(['wastage', 'expired', 'adjustment']),
+  quantity: z.number().refine((n) => n !== 0, 'Quantity cannot be zero'),
+  reason: z.string().trim().min(3, 'A reason is required'),
+  batch_id: z.string().optional(),
+  adjusted_on: z.string().optional(),
+});
+
+/** POST /items/:id/adjust — wastage / expired write-off (quantity is a positive amount to remove) or an authorised +/- adjustment. */
+// ── AI label assist (optional; OCR itself runs in the browser) ───────────────
+const AI_FEATURE = 'medicine_label';
+const aiLimits = async (db: D1Database, companyId: string) => {
+  const st = await db.prepare(`SELECT ai_enabled, daily_limit FROM ai_settings WHERE company_id = ?`).bind(companyId).first<{ ai_enabled: number; daily_limit: number }>();
+  const used = await db.prepare(`SELECT COUNT(*) n FROM ai_usage_log WHERE company_id = ? AND feature = ? AND status = 'ok' AND date(created_at) = date('now')`).bind(companyId, AI_FEATURE).first<{ n: number }>();
+  const month = await db.prepare(`SELECT COUNT(*) n FROM ai_usage_log WHERE company_id = ? AND feature = ? AND status = 'ok' AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`).bind(companyId, AI_FEATURE).first<{ n: number }>();
+  return { enabled: !!st?.ai_enabled, daily_limit: st?.daily_limit ?? 20, used_today: used?.n ?? 0, used_month: month?.n ?? 0 };
+};
+
+medicines.get('/ai/status', async (c) => {
+  if (!c.get('admin')) return c.json({ success: false, error: 'Administrator sign-in required' }, 403);
+  const l = await aiLimits(c.env.DB, c.get('user').company_id);
+  return c.json({ success: true, data: { ...l, available: !!c.env.AI, model: c.env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct' } });
+});
+
+medicines.put('/ai/settings', async (c) => {
+  const p = z.object({ enabled: z.boolean(), daily_limit: z.number().int().min(0).max(1000) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!p.success) return c.json({ success: false, error: p.error.flatten() }, 400);
+  const co = c.get('user').company_id;
+  await c.env.DB.prepare(`INSERT INTO ai_settings (company_id, ai_enabled, daily_limit, updated_at) VALUES (?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET ai_enabled = excluded.ai_enabled, daily_limit = excluded.daily_limit, updated_at = excluded.updated_at`)
+    .bind(co, p.data.enabled ? 1 : 0, p.data.daily_limit, now()).run();
+  return c.json({ success: true, data: await aiLimits(c.env.DB, co) });
+});
+
+/** POST /scan-assist { ocr_text } — asks Workers AI to tidy fields from OCR text. Only text is sent, never the photo. Output is a suggestion only. */
+medicines.post('/scan-assist', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const who = c.get('admin')?.username ?? null;
+  const p = z.object({ ocr_text: z.string().min(8).max(4000) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!p.success) return c.json({ success: false, error: 'ocr_text must be 8–4000 characters' }, 400);
+  const log = (status: string, model: string | null, n: number) => db.prepare(`INSERT INTO ai_usage_log (id, company_id, feature, status, model, input_chars, admin_name, created_at) VALUES (?,?,?,?,?,?,?,?)`)
+    .bind(generateId(), user.company_id, AI_FEATURE, status, model, n, who, now()).run();
+  const l = await aiLimits(db, user.company_id);
+  if (!c.env.AI) { await log('unavailable', null, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI is not configured on this deployment. Use the OCR result and enter the rest manually.' } }); }
+  if (!l.enabled) { await log('disabled', null, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI assist is switched off.' } }); }
+  if (l.used_today >= l.daily_limit) { await log('quota', null, p.data.ocr_text.length); return c.json({ success: false, code: 'ai_quota', error: 'Daily AI limit reached. Continue with the OCR result or enter details manually.' }, 429); }
+  const model = c.env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+  try {
+    const out: any = await c.env.AI.run(model, {
+      max_tokens: 400,
+      messages: [
+        { role: 'system', content: 'You read OCR text from a veterinary medicine label. Return ONLY a JSON object with the keys name, generic_name, brand_name, strength, dosage_form, manufacturer. Use only words present in the text. Use an empty string for anything not clearly present. Never add medical advice, dosage, withdrawal periods or storage.' },
+        { role: 'user', content: p.data.ocr_text },
+      ],
+    });
+    const raw = typeof out?.response === 'string' ? out.response : '';
+    const m = /\{[\s\S]*\}/.exec(raw);
+    const parsed = z.object({ name: z.string().max(120).optional(), generic_name: z.string().max(120).optional(), brand_name: z.string().max(120).optional(), strength: z.string().max(60).optional(), dosage_form: z.string().max(40).optional(), manufacturer: z.string().max(120).optional() }).safeParse(m ? JSON.parse(m[0]) : {});
+    if (!parsed.success) { await log('error', model, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI returned an unreadable answer; continue with OCR.' } }); }
+    // Keep only values that literally appear in the OCR text, so nothing can be invented.
+    const hay = p.data.ocr_text.toLowerCase(); const suggestions: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed.data)) if (v && hay.includes(v.toLowerCase())) suggestions[k] = v;
+    await log('ok', model, p.data.ocr_text.length);
+    return c.json({ success: true, data: { available: true, suggestions, source: 'AI suggestion', model } });
+  } catch {
+    await log('error', model, p.data.ocr_text.length);
+    return c.json({ success: true, data: { available: false, reason: 'AI service did not respond; continue with OCR.' } });
+  }
+});
+
+medicines.post('/items/:id/adjust', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id');
+  const p = AdjustSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!p.success) return c.json({ success: false, error: p.error.flatten() }, 400);
+  const d = p.data;
+  const med = await db.prepare(`SELECT id, current_stock FROM medicine_items WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<{ id: string; current_stock: number }>();
+  if (!med) return c.json({ success: false, error: 'Medicine item not found' }, 404);
+  const delta = d.kind === 'adjustment' ? d.quantity : -Math.abs(d.quantity);
+  if (med.current_stock + delta < 0) return c.json({ success: false, code: 'below_zero', error: `Cannot remove more than the stock held (${med.current_stock})` }, 422);
+  let batchId: string | null = null;
+  const stmts: D1PreparedStatement[] = [];
+  if (d.batch_id) {
+    const b = await db.prepare(`SELECT id, remaining_qty FROM medicine_batches WHERE id = ? AND medicine_id = ? AND company_id = ?`).bind(d.batch_id, id, user.company_id).first<{ id: string; remaining_qty: number }>();
+    if (!b) return c.json({ success: false, error: 'Batch not found for this medicine' }, 404);
+    if (b.remaining_qty + delta < 0) return c.json({ success: false, code: 'below_zero', error: `That batch only has ${b.remaining_qty} left` }, 422);
+    batchId = b.id;
+    stmts.push(db.prepare(`UPDATE medicine_batches SET remaining_qty = remaining_qty + ? WHERE id = ?`).bind(delta, b.id));
+  }
+  if (!d.batch_id && delta < 0) {
+    // No batch named: take it out of the batches (expired ones first for an expiry write-off, otherwise first-expiry-first-out)
+    const order = d.kind === 'expired' ? `(expiry_date IS NULL OR expiry_date >= date('now')), expiry_date ASC` : `expiry_date IS NULL, expiry_date ASC`;
+    const bs = await db.prepare(`SELECT id, remaining_qty FROM medicine_batches WHERE medicine_id = ? AND company_id = ? AND remaining_qty > 0 ORDER BY ${order}, purchase_date ASC`).bind(id, user.company_id).all<{ id: string; remaining_qty: number }>();
+    let need = -delta;
+    for (const b of bs.results) { if (need <= 0) break; const take = Math.min(need, b.remaining_qty); stmts.push(db.prepare(`UPDATE medicine_batches SET remaining_qty = remaining_qty - ? WHERE id = ?`).bind(take, b.id)); need -= take; }
+  }
+  const who = c.get('admin')?.display_name ?? c.get('admin')?.username ?? 'admin';
+  stmts.push(
+    db.prepare(`UPDATE medicine_items SET current_stock = current_stock + ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(delta, now(), id, user.company_id),
+    db.prepare(`INSERT INTO medicine_adjustments (id, company_id, medicine_id, batch_id, kind, quantity, reason, adjusted_on, admin_name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .bind(generateId(), user.company_id, id, batchId, d.kind, delta, d.reason, d.adjusted_on ?? today(), who, now()),
+  );
+  await db.batch(stmts);
+  return c.json({ success: true, data: { current_stock: med.current_stock + delta } }, 201);
+});
+
 medicines.get('/items/:id', async (c) => {
   try {
     const user = c.get('user');
@@ -161,7 +325,10 @@ medicines.get('/items/:id', async (c) => {
       .bind(c.req.param('id'), user.company_id)
       .first();
     if (!row) return c.json({ success: false, error: 'Medicine item not found' }, 404);
-    return c.json({ success: true, data: row });
+    const batches = await db.prepare(`SELECT b.*, s.name AS supplier_name FROM medicine_batches b LEFT JOIN suppliers s ON s.id = b.supplier_id WHERE b.medicine_id = ? AND b.company_id = ? ORDER BY b.expiry_date IS NULL, b.expiry_date ASC, b.purchase_date DESC`).bind(c.req.param('id'), user.company_id).all();
+    const isAdmin = !!c.get('admin');
+    const safe = batches.results.map((b: any) => { if (isAdmin) return b; const { unit_cost, bill_id, ...rest } = b; void unit_cost; void bill_id; return rest; });
+    return c.json({ success: true, data: { ...row, batches: safe } });
   } catch (err) {
     return c.json({ success: false, error: 'Failed to fetch medicine item' }, 500);
   }
@@ -285,6 +452,7 @@ medicines.post('/batches', async (c) => {
     if (!med) return c.json({ success: false, error: 'Medicine item not found' }, 404);
 
     const d = parsed.data;
+    if (d.expiry_date < today()) return c.json({ success: false, code: 'expired_batch', error: 'This batch has already expired and cannot be added as usable stock' }, 422);
     const id = generateId();
     const ts = now();
 
@@ -374,7 +542,7 @@ medicines.post('/prescriptions', async (c) => {
         )
         .bind(
           prescId, user.company_id, d.health_record_id ?? null,
-          d.entity_type, d.entity_id, d.vet_name ?? null, d.vet_contact ?? null,
+          d.entity_type, d.entity_id, d.vet_name ?? 'Not recorded', d.vet_contact ?? null,
           d.prescription_date, d.diagnosis ?? null, d.status ?? 'active', ts, ts,
         ),
     ];
@@ -392,8 +560,8 @@ medicines.post('/prescriptions', async (c) => {
           )
           .bind(
             itemId, user.company_id, prescId, item.medicine_id,
-            item.dose_amount, item.dose_unit, item.frequency ?? null,
-            item.duration_days ?? null, item.route ?? null,
+            item.dose_amount, item.dose_unit, item.frequency ?? 'as directed',
+            item.duration_days ?? 1, item.route ?? null,
             item.total_doses ?? null, 0,
             item.start_date ?? null, item.end_date ?? null, ts,
           ),
@@ -547,6 +715,11 @@ medicines.post('/administrations', async (c) => {
 
     const d = parsed.data;
 
+    if (d.idempotency_key) {
+      const prior = await db.prepare(`SELECT a.* FROM medicine_admin_keys k JOIN medicine_administrations a ON a.id = k.administration_id WHERE k.company_id = ? AND k.idempotency_key = ?`).bind(user.company_id, d.idempotency_key).first();
+      if (prior) return c.json({ success: true, data: prior, duplicate: true }, 200);
+    }
+
     // 1. Validate prescription_item belongs to this entity
     const prescItem = await db
       .prepare(
@@ -588,74 +761,45 @@ medicines.post('/administrations', async (c) => {
       );
     }
 
-    // 3. Validate batch stock if provided
+    // 3. Choose the batches to take stock from. A named batch must be usable; otherwise first-expiry-first-out.
+    const todayStr = today();
+    let plan: { id: string | null; take: number }[] = [];
     if (d.medicine_batch_id) {
-      const batch = await db
-        .prepare(
-          `SELECT id, remaining_qty FROM medicine_batches WHERE id = ? AND company_id = ?`,
-        )
-        .bind(d.medicine_batch_id, user.company_id)
-        .first<{ id: string; remaining_qty: number }>();
-
+      const batch = await db.prepare(`SELECT id, remaining_qty, expiry_date FROM medicine_batches WHERE id = ? AND company_id = ? AND medicine_id = ?`)
+        .bind(d.medicine_batch_id, user.company_id, d.medicine_id).first<{ id: string; remaining_qty: number; expiry_date: string | null }>();
       if (!batch) return c.json({ success: false, error: 'Medicine batch not found' }, 404);
-      if (batch.remaining_qty < d.quantity_used) {
-        return c.json(
-          {
-            success: false,
-            error: `Insufficient batch stock. Available: ${batch.remaining_qty}, Required: ${d.quantity_used}`,
-          },
-          400,
-        );
+      if (batch.expiry_date && batch.expiry_date < todayStr) return c.json({ success: false, code: 'expired_batch', error: 'This batch has expired and cannot be administered' }, 422);
+      if (batch.remaining_qty < d.quantity_used) return c.json({ success: false, error: `Insufficient batch stock. Available: ${batch.remaining_qty}, Required: ${d.quantity_used}` }, 400);
+      plan = [{ id: batch.id, take: d.quantity_used }];
+    } else {
+      const bs = await db.prepare(`SELECT id, remaining_qty FROM medicine_batches WHERE company_id = ? AND medicine_id = ? AND remaining_qty > 0 AND (expiry_date IS NULL OR expiry_date >= ?) ORDER BY expiry_date IS NULL, expiry_date ASC, purchase_date ASC`)
+        .bind(user.company_id, d.medicine_id, todayStr).all<{ id: string; remaining_qty: number }>();
+      let need = d.quantity_used;
+      for (const b of bs.results) { if (need <= 0) break; const take = Math.min(need, b.remaining_qty); plan.push({ id: b.id, take }); need -= take; }
+      if (need > 1e-9) {
+        // stock that was never batched (older records): usable only if the counter exceeds everything held in batches
+        const all = await db.prepare(`SELECT COALESCE(SUM(remaining_qty),0) s FROM medicine_batches WHERE company_id = ? AND medicine_id = ?`).bind(user.company_id, d.medicine_id).first<{ s: number }>();
+        const unbatched = Math.max(0, medItem.current_stock - (all?.s ?? 0));
+        if (unbatched + 1e-9 < need) return c.json({ success: false, code: 'insufficient_usable_stock', error: `Insufficient usable (non-expired) stock for this quantity` }, 400);
+        plan.push({ id: null, take: need });
       }
     }
 
     const id = generateId();
     const ts = now();
-    const dateStr = d.admin_date ?? today();
+    const dateStr = d.admin_date ?? todayStr;
+    const firstBatch = plan.find((p) => p.id)?.id ?? null;
 
-    // 4. Atomically: decrement stock + increment doses_given + insert administration
-    const stmts: D1PreparedStatement[] = [
-      c.env.DB
-        .prepare(
-          `UPDATE medicine_items
-           SET current_stock = current_stock - ?, updated_at = ?
-           WHERE id = ? AND company_id = ?`,
-        )
-        .bind(d.quantity_used, ts, d.medicine_id, user.company_id),
-      c.env.DB
-        .prepare(
-          `UPDATE prescription_items
-           SET doses_given = doses_given + 1
-           WHERE id = ? AND company_id = ?`,
-        )
-        .bind(d.prescription_item_id, user.company_id),
-      c.env.DB
-        .prepare(
-          `INSERT INTO medicine_administrations
-             (id, company_id, prescription_item_id, medicine_id, medicine_batch_id,
-              entity_type, entity_id, administered_by, admin_date, admin_time,
-              quantity_used, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-        )
-        .bind(
-          id, user.company_id, d.prescription_item_id, d.medicine_id,
-          d.medicine_batch_id ?? null, d.entity_type, d.entity_id,
-          user.id, dateStr, d.admin_time ?? null, d.quantity_used, ts,
-        ),
-    ];
-
-    // Optionally decrement batch remaining_qty
-    if (d.medicine_batch_id) {
-      stmts.unshift(
-        c.env.DB
-          .prepare(
-            `UPDATE medicine_batches
-             SET remaining_qty = remaining_qty - ?
-             WHERE id = ? AND company_id = ?`,
-          )
-          .bind(d.quantity_used, d.medicine_batch_id, user.company_id),
-      );
-    }
+    // 4. Atomically: decrement stock and batches, count the dose, insert the immutable administration row
+    const stmts: D1PreparedStatement[] = plan.filter((p) => p.id).map((p) =>
+      c.env.DB.prepare(`UPDATE medicine_batches SET remaining_qty = remaining_qty - ? WHERE id = ? AND company_id = ?`).bind(p.take, p.id, user.company_id));
+    stmts.push(
+      c.env.DB.prepare(`UPDATE medicine_items SET current_stock = current_stock - ?, updated_at = ? WHERE id = ? AND company_id = ?`).bind(d.quantity_used, ts, d.medicine_id, user.company_id),
+      c.env.DB.prepare(`UPDATE prescription_items SET doses_given = doses_given + 1 WHERE id = ? AND company_id = ?`).bind(d.prescription_item_id, user.company_id),
+      c.env.DB.prepare(`INSERT INTO medicine_administrations (id, company_id, prescription_item_id, medicine_id, medicine_batch_id, entity_type, entity_id, administered_by, admin_date, admin_time, quantity_used, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .bind(id, user.company_id, d.prescription_item_id, d.medicine_id, firstBatch, d.entity_type, d.entity_id, null, dateStr, d.admin_time ?? null, d.quantity_used, ts),
+    );
+    if (d.idempotency_key) stmts.push(c.env.DB.prepare(`INSERT INTO medicine_admin_keys (company_id, idempotency_key, administration_id, created_at) VALUES (?,?,?,?)`).bind(user.company_id, d.idempotency_key, id, ts));
 
     await c.env.DB.batch(stmts);
 

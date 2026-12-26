@@ -364,7 +364,7 @@ feed.post('/distribution', async (c) => {
         .bind(
           id, user.company_id, d.feed_item_id, d.entity_type,
           d.entity_id ?? null, d.distribution_date, d.session ?? null,
-          d.quantity, user.id, ts,
+          d.quantity, null, ts,
         ),
       c.env.DB
         .prepare(

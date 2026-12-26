@@ -491,6 +491,8 @@ employees.post('/:id/salary', async (c) => {
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;
+    const dup = await db.prepare(`SELECT id FROM salary_payments WHERE company_id = ? AND employee_id = ? AND payment_month = ?`).bind(user.company_id, employeeId, d.payment_month).first();
+    if (dup) return c.json({ success: false, code: 'duplicate_salary', error: `A salary entry for ${d.payment_month} already exists for this employee` }, 409);
     const id = generateId();
     const ts = now();
 

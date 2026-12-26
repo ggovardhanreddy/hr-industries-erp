@@ -20,7 +20,7 @@ const CalfSchema = z.object({
   additional_photos: z.array(z.string()).optional(),
   shed: z.string().optional(),
   status: z.enum(['active', 'weaned', 'sold', 'dead']).optional().default('active'),
-  health_status: z.string().optional(),
+  health_status: z.enum(['healthy', 'sick', 'under_treatment', 'recovering']).optional(),
   qr_code: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -130,7 +130,7 @@ calves.post('/', async (c) => {
         JSON.stringify(d.additional_photos ?? []),
         d.shed ?? null,
         d.status ?? 'active',
-        d.health_status ?? null,
+        d.health_status ?? 'healthy',
         d.qr_code ?? null,
         d.notes ?? null,
         ts,
@@ -282,7 +282,7 @@ calves.post('/:id/weights', async (c) => {
            (id, company_id, calf_id, weigh_date, weight_kg, recorded_by, notes, created_at)
          VALUES (?,?,?,?,?,?,?,?)`,
       )
-      .bind(id, user.company_id, calfId, d.weigh_date, d.weight_kg, user.id, d.notes ?? null, ts)
+      .bind(id, user.company_id, calfId, d.weigh_date, d.weight_kg, null, d.notes ?? null, ts)
       .run();
 
     const row = await db.prepare(`SELECT * FROM calf_weights WHERE id = ?`).bind(id).first();
@@ -337,7 +337,7 @@ calves.post('/:id/feeding', async (c) => {
       .bind(
         id, user.company_id, calfId, d.feed_date,
         d.morning_qty, d.evening_qty,
-        d.feed_type ?? null, user.id, d.notes ?? null, ts,
+        d.feed_type ?? null, null, d.notes ?? null, ts,
       )
       .run();
 

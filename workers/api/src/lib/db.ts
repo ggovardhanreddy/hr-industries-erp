@@ -57,6 +57,10 @@ export type Env = {
     DEMO_TOKEN: string;
     /** Secret bearer token for internal cron endpoints */
     CRON_SECRET: string;
+    /** Optional Cloudflare Workers AI binding. Absent = AI assist is simply unavailable. */
+    AI?: { run(model: string, input: unknown): Promise<unknown> };
+    /** Text model used to interpret OCR text. Configurable; availability must be checked in the Cloudflare dashboard. */
+    AI_MODEL?: string;
   };
   Variables: {
     user: UserContext;

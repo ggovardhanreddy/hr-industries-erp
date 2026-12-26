@@ -160,7 +160,10 @@ async function persistChecks(db: D1Database, companyId: string, date: string, ch
     .run();
 }
 
-async function audit(db: D1Database, companyId: string, userId: string, recordId: string, action: string, oldData: unknown, newData: unknown) {
+async function audit(db: D1Database, companyId: string, userId: string, recordId: string, step: string, oldData: unknown, newData: unknown) {
+  // audit_logs.action only allows a fixed set; the closing step goes into new_data so nothing is lost.
+  const action = step === 'close' ? 'POST' : 'UPDATE';
+  newData = { step, ...(newData as object ?? {}) };
   await db
     .prepare(`INSERT INTO audit_logs (id, company_id, user_id, table_name, record_id, action, old_data, new_data, created_at) VALUES (?, ?, ?, 'daily_farm_closing', ?, ?, ?, ?, ?)`)
     .bind(generateId(), companyId, userId, recordId, action, JSON.stringify(oldData ?? null), JSON.stringify(newData ?? null), now())
