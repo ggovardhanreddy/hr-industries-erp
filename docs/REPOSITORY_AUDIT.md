@@ -1,4 +1,4 @@
-# HR INDUSTIES ERP — Repository Audit
+# HR INDUSTRIES ERP — Repository Audit
 
 **Date:** 2026-12-25  
 **Branch:** feature/phase-1-audit-cleanup  

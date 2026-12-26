@@ -1,4 +1,4 @@
-# HR INDUSTIES ERP — Database Schema Reference
+# HR INDUSTRIES ERP — Database Schema Reference
 
 **Database:** Cloudflare D1 (SQLite-compatible)  
 **Migration file:** `db/migrations/0001_initial.sql`  
