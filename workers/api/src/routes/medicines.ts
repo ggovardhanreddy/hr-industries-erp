@@ -2,23 +2,43 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type Env, generateId, now, today } from '../lib/db';
 import { authMiddleware } from '../middleware/auth';
+import { can } from '../lib/permissions';
 
 const medicines = new Hono<Env>();
 medicines.use('*', authMiddleware);
 
 // ── Zod Schemas ────────────────────────────────────────────────────────────────
 
+const CATEGORIES = ['antibiotic', 'antiparasitic', 'vaccine', 'vitamin', 'hormone', 'analgesic', 'supplement', 'disinfectant', 'dewormer', 'general', 'other'] as const;
+const UNITS = ['ml', 'mg', 'g', 'kg', 'tablet', 'capsule', 'sachet', 'vial', 'tube', 'litre', 'dose', 'strip'] as const;
+
+// Stock is NOT editable here: it only changes through batches (receipts) and administrations.
+// `opening_stock` (create only) is recorded as an opening batch so the balance stays transaction based.
 const MedicineItemSchema = z.object({
   name: z.string().min(1),
   generic_name: z.string().optional(),
-  category: z.string().optional(),
-  unit: z.string().min(1),
+  brand_name: z.string().optional(),
+  category: z.enum(CATEGORIES).optional(),
+  medicine_type: z.string().optional(),
+  description: z.string().optional(),
+  unit: z.enum(UNITS),
   manufacturer: z.string().optional(),
-  current_stock: z.number().nonnegative().optional().default(0),
-  reorder_level: z.number().nonnegative().optional().default(0),
+  supplier_id: z.string().optional(),
+  dosage_form: z.string().optional(),
+  strength: z.string().optional(),
+  administration_method: z.string().optional(),
+  requires_prescription: z.boolean().optional(),
+  withdrawal_milk_days: z.number().int().nonnegative().nullable().optional(),
+  withdrawal_meat_days: z.number().int().nonnegative().nullable().optional(),
+  reorder_level: z.number().nonnegative().optional(),
+  target_stock: z.number().nonnegative().nullable().optional(),
   storage_info: z.string().optional(),
+  storage_location: z.string().optional(),
   notes: z.string().optional(),
+  is_active: z.boolean().optional(),
+  photo_url: z.string().nullable().optional(),
 });
+const MedicineCreateSchema = MedicineItemSchema.extend({ opening_stock: z.number().nonnegative().optional() });
 
 const MedicineBatchSchema = z.object({
   medicine_id: z.string().min(1),
@@ -97,29 +117,31 @@ medicines.get('/items', async (c) => {
 medicines.post('/items', async (c) => {
   try {
     const user = c.get('user');
+    if (!can(user.role, 'create', 'medicine')) return c.json({ success: false, error: 'You do not have permission to add medicines' }, 403);
     const db = c.env.DB;
-    const body = await c.req.json();
-    const parsed = MedicineItemSchema.safeParse(body);
-    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    let body: unknown;
+    try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Invalid JSON body' }, 400); }
+    const parsed = MedicineCreateSchema.safeParse(body);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 422);
 
-    const d = parsed.data;
+    const { opening_stock, ...d } = parsed.data;
+    const dup = await db.prepare(`SELECT id FROM medicine_items WHERE company_id = ? AND lower(name) = lower(?) AND COALESCE(strength,'') = COALESCE(?, '') AND is_active = 1`).bind(user.company_id, d.name, d.strength ?? null).first();
+    if (dup) return c.json({ success: false, error: 'A medicine with this name and strength already exists' }, 409);
+
     const id = generateId();
     const ts = now();
-
-    await db
-      .prepare(
-        `INSERT INTO medicine_items
-           (id, company_id, name, generic_name, category, unit, manufacturer,
-            current_stock, reorder_level, storage_info, notes, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      )
-      .bind(
-        id, user.company_id, d.name, d.generic_name ?? null, d.category ?? null,
-        d.unit, d.manufacturer ?? null, d.current_stock ?? 0,
-        d.reorder_level ?? 0, d.storage_info ?? null, d.notes ?? null, ts, ts,
-      )
-      .run();
-
+    const cols: Record<string, unknown> = { id, company_id: user.company_id, current_stock: 0, created_at: ts, updated_at: ts };
+    for (const [k, v] of Object.entries(d)) {
+      if (v === undefined) continue;
+      cols[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+    }
+    const names = Object.keys(cols);
+    const stmts = [db.prepare(`INSERT INTO medicine_items (${names.join(', ')}) VALUES (${names.map(() => '?').join(',')})`).bind(...names.map((n) => cols[n]))];
+    if (opening_stock && opening_stock > 0) {
+      stmts.push(db.prepare(`INSERT INTO medicine_batches (id, company_id, medicine_id, batch_number, purchase_date, expiry_date, quantity, unit_cost, remaining_qty, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(generateId(), user.company_id, id, 'OPENING', today(), null, opening_stock, 0, opening_stock, ts));
+      stmts.push(db.prepare(`UPDATE medicine_items SET current_stock = current_stock + ? WHERE id = ? AND company_id = ?`).bind(opening_stock, id, user.company_id));
+    }
+    await db.batch(stmts);
     const row = await db.prepare(`SELECT * FROM medicine_items WHERE id = ?`).bind(id).first();
     return c.json({ success: true, data: row }, 201);
   } catch (err) {
@@ -146,43 +168,53 @@ medicines.get('/items/:id', async (c) => {
 medicines.patch('/items/:id', async (c) => {
   try {
     const user = c.get('user');
+    if (!can(user.role, 'edit', 'medicine')) return c.json({ success: false, error: 'You do not have permission to edit medicines' }, 403);
     const db = c.env.DB;
     const id = c.req.param('id');
-    const body = await c.req.json();
+    let body: unknown;
+    try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Invalid JSON body' }, 400); }
     const parsed = MedicineItemSchema.partial().safeParse(body);
-    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 422);
+    const exists = await db.prepare(`SELECT id FROM medicine_items WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
+    if (!exists) return c.json({ success: false, error: 'Medicine not found' }, 404);
 
-    const d = parsed.data;
-    const ts = now();
     const fields: string[] = [];
     const vals: unknown[] = [];
-
-    for (const [k, v] of Object.entries(d)) {
-      if (v !== undefined) {
-        fields.push(`${k} = ?`);
-        vals.push(v);
-      }
+    for (const [k, v] of Object.entries(parsed.data)) {
+      if (v === undefined) continue;
+      fields.push(`${k} = ?`);
+      vals.push(typeof v === 'boolean' ? (v ? 1 : 0) : v);
     }
     if (fields.length === 0) return c.json({ success: false, error: 'No fields to update' }, 400);
-
+    const ts = now();
     fields.push('updated_at = ?');
     vals.push(ts, id, user.company_id);
-
-    await db
-      .prepare(`UPDATE medicine_items SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`)
-      .bind(...vals)
-      .run();
-
-    const row = await db.prepare(`SELECT * FROM medicine_items WHERE id = ?`).bind(id).first();
+    await db.batch([
+      db.prepare(`UPDATE medicine_items SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`).bind(...vals),
+      db.prepare(`INSERT INTO audit_logs (id, company_id, user_id, table_name, record_id, action, new_data, created_at) VALUES (?,?,?,?,?,?,?,?)`).bind(generateId(), user.company_id, user.id, 'medicine_items', id, 'UPDATE', JSON.stringify(parsed.data), ts),
+    ]);
+    const row = await db.prepare(`SELECT * FROM medicine_items WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
     return c.json({ success: true, data: row });
   } catch (err) {
+    console.error('PATCH /medicines/items error:', err);
     return c.json({ success: false, error: 'Failed to update medicine item' }, 500);
   }
 });
 
-// ── Medicine Batches ───────────────────────────────────────────────────────────
+/** DELETE /items/:id — archive (is_active = 0). Stock history is kept. */
+medicines.delete('/items/:id', async (c) => {
+  try {
+    const user = c.get('user');
+    if (!can(user.role, 'archive', 'medicine')) return c.json({ success: false, error: 'You do not have permission to archive medicines' }, 403);
+    const ts = now();
+    const res = await c.env.DB.prepare(`UPDATE medicine_items SET is_active = 0, updated_at = ? WHERE id = ? AND company_id = ?`).bind(ts, c.req.param('id'), user.company_id).run();
+    if (!res.meta.changes) return c.json({ success: false, error: 'Medicine not found' }, 404);
+    return c.json({ success: true, message: 'Medicine archived' });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to archive medicine' }, 500);
+  }
+});
 
-// NOTE: /batches/expiring must be registered BEFORE /batches to avoid conflicts
 medicines.get('/batches/expiring', async (c) => {
   try {
     const user = c.get('user');

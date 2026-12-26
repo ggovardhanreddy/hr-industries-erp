@@ -47,16 +47,35 @@ export function AddEmployeeModal({ onClose, onSaved }: AddEmployeeModalProps) {
 
   const mutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
-      const emp = await api.post<any>('/api/v1/hr/employees', payload);
+      // Map the form's field names onto the API's employee schema (/api/v1/employees).
+      const p = payload as Record<string, any>;
+      const employment = ['permanent', 'contract', 'daily_wage', 'casual'].includes(String(p.employment_type))
+        ? p.employment_type : undefined;
+      const body: Record<string, unknown> = {
+        employee_code: p.emp_id,
+        full_name: p.full_name,
+        designation: p.designation,
+        department: p.department,
+        phone: p.mobile,
+        email: p.email,
+        joining_date: p.joining_date || new Date().toISOString().slice(0, 10),
+        employment_type: employment,
+        base_salary: p.salary,
+        bank_account: p.bank_account,
+        ifsc_code: p.bank_ifsc,
+        address: p.address,
+        notes: [p.notes, p.emergency_contact ? `Emergency contact: ${p.emergency_contact}` : '',
+                p.aadhar ? `Aadhaar: ${p.aadhar}` : '', p.pan ? `PAN: ${p.pan}` : ''].filter(Boolean).join('\n') || undefined,
+      };
+      const emp = await api.post<any>('/api/v1/employees', body);
       if (showAdvance && advance.amount) {
         const empId = (emp as any)?.data?.id ?? (emp as any)?.id;
         if (empId) {
-          await api.post('/api/v1/hr/advances', {
-            emp_id: empId,
+          await api.post(`/api/v1/employees/${empId}/advances`, {
             amount: Number(advance.amount),
             advance_date: advance.advance_date,
             reason: advance.reason || undefined,
-            repayment_months: advance.repayment_months ? Number(advance.repayment_months) : undefined,
+            notes: advance.repayment_months ? `Repay over ${advance.repayment_months} months` : undefined,
           });
         }
       }

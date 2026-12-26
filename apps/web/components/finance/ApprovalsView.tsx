@@ -47,8 +47,7 @@ export function ApprovalsView({ partner }: ApprovalsViewProps) {
 
   const approveMutation = useMutation({
     mutationFn: async ({ paymentId, vote, comment }: { paymentId: string; vote: string; comment?: string }) => {
-      const qs = `?vote=${vote}${comment ? '&comment=' + encodeURIComponent(comment) : ''}`;
-      return api.get<any>(`/api/v1/finance/payments/${paymentId}/approve${qs}`);
+      return api.post<any>(`/api/v1/finance/payments/${paymentId}/approve`, { vote, comment });
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['approvals'] });

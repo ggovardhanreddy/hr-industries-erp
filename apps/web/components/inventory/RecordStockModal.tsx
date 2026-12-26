@@ -64,7 +64,15 @@ export function RecordStockModal({ itemId, onClose, onRecorded }: RecordStockMod
 
   const mutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      api.post<any>('/api/v1/inventory/transactions', payload),
+      // The API signs the quantity: positive = stock in, negative = stock out.
+      api.post<any>(`/api/v1/inventory/items/${payload.item_id}/transaction`, {
+        transaction_type: payload.transaction_type,
+        transaction_date: new Date().toISOString().slice(0, 10),
+        quantity: payload.transaction_type === 'consumption' ? -Math.abs(Number(payload.quantity)) : Number(payload.quantity),
+        unit_cost: payload.unit_price,
+        reference_type: payload.reference ? 'manual' : undefined,
+        notes: [payload.reference, payload.description].filter(Boolean).join(' - ') || undefined,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['inventory-items'] });
       qc.invalidateQueries({ queryKey: ['inventory-transactions'] });

@@ -37,7 +37,7 @@ export function MarkAttendanceModal({ empId, onClose }: MarkAttendanceModalProps
   /* Load employees only if no empId provided */
   const { data: empData } = useQuery({
     queryKey: ['hr-employees-list'],
-    queryFn: () => api.get<any>('/api/v1/hr/employees'),
+    queryFn: () => api.get<any>('/api/v1/employees'),
     enabled: !empId,
   });
 
@@ -45,7 +45,11 @@ export function MarkAttendanceModal({ empId, onClose }: MarkAttendanceModalProps
 
   const mutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      api.post<any>('/api/v1/hr/attendance', payload),
+      api.post<any>(`/api/v1/employees/${payload.emp_id}/attendance`, {
+        date: payload.attendance_date,
+        status: payload.status,
+        notes: payload.notes,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hr-attendance'] });
       setSuccess(true);
