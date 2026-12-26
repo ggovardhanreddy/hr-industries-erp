@@ -7,6 +7,7 @@ import { Wheat, PlusCircle, AlertTriangle, ShoppingCart, Truck } from 'lucide-re
 import { AddFeedItemModal } from './AddFeedItemModal';
 import { RecordPurchaseModal } from './RecordPurchaseModal';
 import { DistributeFeedModal } from './DistributeFeedModal';
+import { FeedShedPanel } from './FeedShedPanel';
 
 const fmt = (n: number) => new Intl.NumberFormat('en-IN').format(n);
 const fmtCur = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(n);
@@ -134,6 +135,8 @@ export function FeedView({ initialSummary, initialItems }: Props) {
           <p className="text-xs text-gray-400 mt-1">This month</p>
         </div>
       </div>
+
+      <FeedShedPanel />
 
       {/* Tabs */}
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
