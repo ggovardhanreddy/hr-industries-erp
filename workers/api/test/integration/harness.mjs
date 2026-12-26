@@ -64,3 +64,41 @@ export function migrate(d1, dir = path.resolve('../../db/migrations')) {
   }
   return warnings;
 }
+
+/** TEST-ONLY admin accounts with throw-away passwords. Real passwords never appear in the repo. */
+export const TEST_ADMINS = { Hemanth: 'test-pass-Hemanth-123', Govardhan: 'test-pass-Govardhan-123', Lohitha: 'test-pass-Lohitha-123' };
+
+export async function seedAdmins(d1, hashAdminPassword) {
+  for (const [u, pw] of Object.entries(TEST_ADMINS)) {
+    d1.raw.prepare(`INSERT INTO admin_users (id, username, display_name, password_hash, must_change_password) VALUES (?,?,?,?,0)`)
+      .run('adm-' + u.toLowerCase(), u, u, await hashAdminPassword(pw));
+  }
+}
+
+/** Returns a fetch-like caller for the app. login() installs the session cookie + csrf token. */
+export function makeClient(app, env) {
+  const state = { cookie: null, csrf: null, bearer: null };
+  async function call(method, path, body, headers = {}) {
+    const init = { method, headers: { ...headers } };
+    if (state.bearer) init.headers.authorization = `Bearer ${state.bearer}`;
+    else if (state.cookie) { init.headers.cookie = state.cookie; if (!['GET', 'HEAD'].includes(method) && !('x-csrf-token' in init.headers)) init.headers['x-csrf-token'] = state.csrf; }
+    if (body instanceof FormData) init.body = body;
+    else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['content-type'] = 'application/json'; }
+    const res = await app.fetch(new Request('https://api.test' + path, init), env, { waitUntil() {}, passThroughOnException() {} });
+    const ct = res.headers.get('content-type') || '';
+    const json = ct.includes('json') ? await res.json() : null;
+    return { status: res.status, json, res };
+  }
+  async function login(username, password, client) {
+    const r = await call('POST', '/api/v1/auth/login', { username, password, ...(client ? { client } : {}) }, { 'cf-connecting-ip': state.ip ?? '10.0.0.1' });
+    if (r.status === 200) {
+      const sc = r.res.headers.get('set-cookie');
+      if (client === 'mobile') { state.bearer = r.json.data.token; state.cookie = null; }
+      else { state.cookie = sc.split(';')[0]; state.bearer = null; }
+      state.csrf = r.json.data.csrf_token;
+    }
+    return r;
+  }
+  const logout = () => { state.cookie = null; state.csrf = null; state.bearer = null; };
+  return { call, login, logout, state };
+}

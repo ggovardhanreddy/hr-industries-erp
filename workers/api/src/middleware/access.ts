@@ -1,0 +1,138 @@
+import { Context, Next } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { type Env, type UserContext } from '../lib/db';
+import { SESSION_COOKIE, resolveSession, timingSafeEqual, writeAudit, clientIp, type AdminIdentity } from '../lib/admin';
+
+/**
+ * Global access control for /api/v1/*.
+ *   - GET/HEAD/OPTIONS on public modules  -> read-only PUBLIC identity (no login).
+ *   - GET on PRIVATE modules              -> administrator session required.
+ *   - Every other method (POST/PUT/PATCH/DELETE, uploads, ...) -> administrator session required,
+ *     plus CSRF token for cookie sessions, plus an Origin check.
+ * Default-deny: anything not explicitly public needs an admin.
+ */
+
+// Modules whose GET responses contain employee, financial, credential or document data.
+export const PRIVATE_GET_PREFIXES = [
+  '/api/v1/employees',
+  '/api/v1/finance',
+  '/api/v1/partners',
+  '/api/v1/documents',
+  '/api/v1/backups',
+  '/api/v1/sales',
+  '/api/v1/notifications',
+  '/api/v1/dashboard',
+  '/api/v1/auth/audit-log',
+];
+// Routes that must be reachable without a session.
+const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);
+const ALLOWED_ORIGINS = ['https://hrgroups.reddivaripalli.com', 'https://hrgroups.pages.dev', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
+
+const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
+
+const publicCache = new WeakMap<object, UserContext | null>();
+async function publicIdentity(c: Context<Env>): Promise<UserContext | null> {
+  if (publicCache.has(c.env.DB)) return publicCache.get(c.env.DB)!;
+  const row = await c.env.DB
+    .prepare(`SELECT p.id AS partner_id, p.company_id FROM partners p ORDER BY CASE WHEN p.role='owner' THEN 0 ELSE 1 END LIMIT 1`)
+    .first<{ partner_id: string; company_id: string }>();
+  const u: UserContext | null = row ? { id: 'public', email: '', role: 'public', company_id: row.company_id, partner_id: null } : null;
+  if (u) publicCache.set(c.env.DB, u);
+  return u;
+}
+
+declare module 'hono' {
+  interface ContextVariableMap { admin: AdminIdentity | null }
+}
+
+export function extractToken(c: Context<Env>): { token?: string; viaCookie: boolean } {
+  const h = c.req.header('Authorization');
+  if (h?.startsWith('Bearer ')) return { token: h.slice(7).trim(), viaCookie: false };
+  const ck = getCookie(c, SESSION_COOKIE);
+  return { token: ck, viaCookie: !!ck };
+}
+
+export async function accessControl(c: Context<Env>, next: Next) {
+  const path = c.req.path;
+  const method = c.req.method;
+  const { token, viaCookie } = extractToken(c);
+  const admin = await resolveSession(c.env.DB, token);
+  c.set('admin', admin);
+
+  const isRead = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+  if (method === 'OPTIONS') return next();
+
+  if (admin) {
+    // Admin acts as the company owner for existing permission checks; identity is the admin account.
+    const base = await publicIdentity(c);
+    const ownerRow = await c.env.DB.prepare(`SELECT p.id AS partner_id, p.company_id, p.user_id FROM partners p ORDER BY CASE WHEN p.role='owner' THEN 0 ELSE 1 END LIMIT 1`)
+      .first<{ partner_id: string; company_id: string; user_id: string }>();
+    if (!base || !ownerRow) return c.json({ success: false, error: 'Company not configured' }, 500);
+    c.set('user', { id: ownerRow.user_id, email: admin.username, role: 'owner', company_id: ownerRow.company_id, partner_id: ownerRow.partner_id });
+
+    if (!isRead && !OPEN_PATHS.has(path)) {
+      if (viaCookie) {
+        const origin = c.req.header('Origin');
+        if (origin && !ALLOWED_ORIGINS.includes(origin) && !origin.endsWith('.hrgroups.pages.dev')) {
+          return c.json({ success: false, error: 'Cross-origin request refused' }, 403);
+        }
+        const csrf = c.req.header('X-CSRF-Token') ?? '';
+        if (!timingSafeEqual(csrf, admin.csrf_token)) {
+          await writeAudit(c.env.DB, { admin, action: 'CSRF_REJECTED', method, path, http_status: 403, success: false, ip: clientIp(c.req.raw) });
+          return c.json({ success: false, error: 'CSRF token missing or invalid' }, 403);
+        }
+      }
+      if (admin.must_change_password && path !== '/api/v1/auth/change-password' && path !== '/api/v1/auth/logout') {
+        return c.json({ success: false, error: 'You must change your password before making changes', code: 'password_change_required' }, 403);
+      }
+    }
+    return next();
+  }
+
+  // ── No admin session ───────────────────────────────────────────────────────
+  if (OPEN_PATHS.has(path)) return next();
+  if (isRead && !underPrefix(path, PRIVATE_GET_PREFIXES)) {
+    const pub = await publicIdentity(c);
+    if (!pub) return c.json({ success: false, error: 'Service not configured' }, 503);
+    c.set('user', pub);
+    return next();
+  }
+  return c.json(
+    { success: false, error: isRead ? 'Administrator sign-in required to view this data' : 'Administrator sign-in required to make changes', code: 'admin_required' },
+    401,
+  );
+}
+
+const TABLE_FOR: Record<string, string> = { cows: 'cows', calves: 'calves', employees: 'employees', documents: 'documents', 'medicines/items': 'medicine_items' };
+
+function describe(path: string) {
+  const parts = path.replace(/^\/api\/v1\//, '').split('/').filter(Boolean);
+  const module = parts[0] ?? 'unknown';
+  const id = parts.find((p) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p)) ?? null;
+  const key = parts.slice(0, 2).join('/');
+  const table = TABLE_FOR[key] ?? TABLE_FOR[module === 'dairy' ? parts[1] : module] ?? null;
+  return { module, id, table };
+}
+
+/** Audit every admin mutation (success or failure). Runs after accessControl. */
+export async function auditMutations(c: Context<Env>, next: Next) {
+  const method = c.req.method;
+  const admin = c.get('admin');
+  if (!admin || method === 'GET' || method === 'HEAD' || method === 'OPTIONS' || c.req.path.startsWith('/api/v1/auth/')) return next();
+
+  const { module, id, table } = describe(c.req.path);
+  let oldData: unknown; let body: unknown;
+  try {
+    if (id && table && method !== 'POST') oldData = await c.env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(id).first();
+    const ct = c.req.header('content-type') ?? '';
+    if (ct.includes('application/json')) body = await c.req.raw.clone().json();
+    else if (ct.includes('multipart/')) body = { upload: true };
+  } catch { /* body not JSON — audit without it */ }
+
+  await next();
+  const status = c.res.status;
+  await writeAudit(c.env.DB, {
+    admin, action: method, module, record_id: id, method, path: c.req.path, http_status: status,
+    success: status < 400, ip: clientIp(c.req.raw), old_data: oldData, new_data: body,
+  });
+}

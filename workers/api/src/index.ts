@@ -35,6 +35,7 @@ import searchRoutes from './routes/search';
 import breedingRoutes from './routes/breeding';
 import backupRoutes from './routes/backup';
 import mediaRoutes from './routes/media';
+import { accessControl, auditMutations } from './middleware/access';
 
 const app = new Hono<Env>();
 
@@ -58,7 +59,7 @@ app.use(
       return null;
     },
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token'],
     exposeHeaders: ['X-Request-Id'],
     credentials: true,
     maxAge: 86400,
@@ -92,6 +93,10 @@ app.get('/api/health', (c) => {
     version: '1.0.0',
   });
 });
+
+// ── Access control: default-deny, admin session required for every mutation ──
+app.use('/api/v1/*', accessControl);
+app.use('/api/v1/*', auditMutations);
 
 // ── API v1 Routes ─────────────────────────────────────────────────────────────
 app.route('/api/v1/auth', authRoutes);

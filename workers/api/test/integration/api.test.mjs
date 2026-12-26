@@ -2,20 +2,13 @@
 // Run: npm test (from workers/api)
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeD1, makeR2, migrate } from './harness.mjs';
+import { makeD1, makeR2, migrate, seedAdmins, makeClient, TEST_ADMINS } from './harness.mjs';
 
 let app, env, r2;
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
-async function call(method, path, body, headers = {}) {
-  const init = { method, headers: { ...headers } };
-  if (body instanceof FormData) init.body = body;
-  else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['content-type'] = 'application/json'; }
-  const res = await app.fetch(new Request('http://api.test' + path, init), env, { waitUntil() {}, passThroughOnException() {} });
-  const ct = res.headers.get('content-type') || '';
-  const json = ct.includes('json') ? await res.json() : null;
-  return { status: res.status, json, res };
-}
+let client;
+const call = (...a) => client.call(...a);
 const upload = (type, id, file) => { const fd = new FormData(); fd.append('file', file); fd.append('entity_type', type); fd.append('entity_id', id); return call('POST', '/api/v1/media/upload', fd); };
 const png = (n = 'a.png') => new File([PNG], n, { type: 'image/png' });
 
@@ -28,9 +21,13 @@ before(async () => {
     INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at)
       VALUES ('p1','c1','u1','Owner','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');`);
   r2 = makeR2();
-  env = { DB: d1, STORAGE: r2, JWT_SECRET: 'test-secret', AUTH_DISABLED: 'true' };
+  env = { DB: d1, STORAGE: r2 };
   ({ default: app } = await import('../../.test-build/index.js'));
   env.d1 = d1;
+  const { hashAdminPassword } = await import('../../.test-build/lib/admin.js');
+  await seedAdmins(d1, hashAdminPassword);
+  client = makeClient(app, env);
+  assert.equal((await client.login('Hemanth', TEST_ADMINS.Hemanth)).status, 200);
   assert.equal(d1.raw.prepare(`SELECT p.company_id c FROM partners p ORDER BY CASE WHEN p.role='owner' THEN 0 ELSE 1 END LIMIT 1`).get().c, 'comp-hrind-001');
 });
 
@@ -167,14 +164,13 @@ test('inventory: signed stock transaction', async () => {
   assert.equal(net, 70);
 });
 
-test('security: with login enabled, requests without a token are 401 (never 404/200)', async () => {
-  const saved = env.AUTH_DISABLED; env.AUTH_DISABLED = 'false';
-  try {
-    for (const p of ['/api/v1/dairy/cows', '/api/v1/medicines/items', '/api/v1/media/cow/x', '/api/v1/finance/bank-accounts']) {
-      assert.equal((await call('GET', p)).status, 401, p);
-    }
-    assert.equal((await upload('cow', cow.id, png())).status, 401);
-  } finally { env.AUTH_DISABLED = saved; }
+test('security: signed-out callers can read public data but every write and private read is 401 (never 404/200)', async () => {
+  const anon = makeClient(app, env);
+  for (const p of ['/api/v1/finance/bank-accounts', '/api/v1/employees']) assert.equal((await anon.call('GET', p)).status, 401, p);
+  for (const p of ['/api/v1/dairy/cows', '/api/v1/medicines/items', '/api/v1/media/cow/x']) assert.equal((await anon.call('GET', p)).status, 200, p);
+  const fd = new FormData(); fd.append('file', png()); fd.append('entity_type', 'cow'); fd.append('entity_id', cow.id);
+  assert.equal((await anon.call('POST', '/api/v1/media/upload', fd)).status, 401);
+  assert.equal((await anon.call('PATCH', `/api/v1/dairy/cows/${cow.id}`, { name: 'hack' })).status, 401);
 });
 
 test('payments are idempotent: same key from web and mobile creates one payment', async () => {

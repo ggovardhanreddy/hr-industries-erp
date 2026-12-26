@@ -12,14 +12,14 @@ interface Hit { type: string; id: string; title: string; subtitle?: string; href
 
 // Roles that may see each group. Today the user roles are owner / partner, both allowed everywhere.
 const GROUP_ROLES: Record<string, string[]> = {
-  animals: ['owner', 'partner'],
-  stock: ['owner', 'partner'],
-  suppliers: ['owner', 'partner'],
+  animals: ['owner', 'partner', 'public'],
+  stock: ['owner', 'partner', 'public'],
+  suppliers: ['owner', 'partner', 'public'],
   people: ['owner', 'partner'],
-  work: ['owner', 'partner'],
-  notes: ['owner', 'partner'],
+  work: ['owner', 'partner', 'public'],
+  notes: ['owner', 'partner', 'public'],
   documents: ['owner', 'partner'],
-  purchasing: ['owner', 'partner'],
+  purchasing: ['owner', 'partner', 'public'],
 };
 
 search.get('/', async (c) => {

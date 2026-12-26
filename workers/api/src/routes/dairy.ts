@@ -74,9 +74,10 @@ dairy.get('/cows', async (c) => {
   try {
     const user = c.get('user');
     const db = c.env.DB;
-    const { status, shed } = c.req.query();
+    const { status, shed, archived } = c.req.query();
 
-    let query = `SELECT * FROM cows WHERE company_id = ? AND deleted_at IS NULL`;
+    // Archived cows are never in the normal list; ?archived=true is the explicit archive view.
+    let query = `SELECT * FROM cows WHERE company_id = ? AND deleted_at ${archived === 'true' ? 'IS NOT NULL' : 'IS NULL'}`;
     const binds: unknown[] = [user.company_id];
 
     if (status) {
@@ -300,24 +301,91 @@ dairy.get('/cows/:id/history', async (c) => {
   }
 });
 
+/** Rows that depend on a cow. Computed from the live schema so new modules are covered automatically. */
+async function cowDependencies(db: D1Database, cowId: string): Promise<Record<string, number>> {
+  const tables = await db
+    .prepare(`SELECT m.name AS name FROM sqlite_master m, pragma_table_info(m.name) i
+              WHERE m.type = 'table' AND i.name = 'cow_id' AND m.name NOT LIKE 'sqlite_%'`)
+    .all<{ name: string }>();
+  const out: Record<string, number> = {};
+  for (const { name } of tables.results) {
+    if (!/^[a-z_]+$/.test(name)) continue;
+    const r = await db.prepare(`SELECT COUNT(*) AS n FROM ${name} WHERE cow_id = ?`).bind(cowId).first<{ n: number }>();
+    if (r?.n) out[name] = r.n;
+  }
+  const extra: Array<[string, string]> = [
+    ['calves (as mother)', `SELECT COUNT(*) AS n FROM calves WHERE mother_id = ?`],
+    ['offspring (as mother)', `SELECT COUNT(*) AS n FROM cows WHERE mother_id = ?`],
+    ['photos', `SELECT COUNT(*) AS n FROM entity_photos WHERE entity_type = 'cow' AND entity_id = ?`],
+    ['journal notes', `SELECT COUNT(*) AS n FROM cow_journal WHERE entity_type = 'cow' AND entity_id = ?`],
+  ];
+  for (const [label, sql] of extra) {
+    try { const r = await db.prepare(sql).bind(cowId).first<{ n: number }>(); if (r?.n) out[label] = r.n; } catch { /* optional table */ }
+  }
+  return out;
+}
+
+/** GET /cows/:id/dependencies — what is linked to this cow (drives the delete dialog). */
+dairy.get('/cows/:id/dependencies', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const cow = await c.env.DB.prepare(`SELECT id, name, ear_tag, deleted_at FROM cows WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<Record<string, unknown>>();
+  if (!cow) return c.json({ success: false, error: 'Cow not found' }, 404);
+  const deps = await cowDependencies(c.env.DB, id);
+  const total = Object.values(deps).reduce((a, b) => a + b, 0);
+  return c.json({ success: true, data: { cow, dependencies: deps, total, can_delete_permanently: total === 0 } });
+});
+
+/**
+ * DELETE /cows/:id
+ *   default            -> ARCHIVE (soft delete; keeps status and every linked record)
+ *   ?permanent=true    -> hard delete, ONLY when nothing links to the cow, and only with
+ *                         body/confirm "confirm_ear_tag" matching (second explicit confirmation).
+ */
 dairy.delete('/cows/:id', async (c) => {
   try {
     const user = c.get('user');
-    if (!can(user.role, 'archive', 'cow')) return c.json({ success: false, error: 'You do not have permission to archive cows' }, 403);
+    const admin = c.get('admin');
     const db = c.env.DB;
     const id = c.req.param('id');
-    const ts = now();
-    await db
-      .prepare(
-        `UPDATE cows SET deleted_at = ?, status = 'sold', updated_at = ?
-         WHERE id = ? AND company_id = ?`,
-      )
-      .bind(ts, ts, id, user.company_id)
-      .run();
-    return c.json({ success: true, message: 'Cow soft-deleted' });
+    const permanent = c.req.query('permanent') === 'true';
+    const cow = await db.prepare(`SELECT id, name, ear_tag, deleted_at FROM cows WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first<{ id: string; name: string | null; ear_tag: string | null; deleted_at: string | null }>();
+    if (!cow) return c.json({ success: false, error: 'Cow not found' }, 404);
+
+    if (!permanent) {
+      if (cow.deleted_at) return c.json({ success: true, message: 'Cow is already archived' });
+      const reason = (c.req.query('reason') ?? '').slice(0, 300) || null;
+      const ts = now();
+      await db.prepare(`UPDATE cows SET deleted_at = ?, archived_by = ?, archive_reason = ?, updated_at = ? WHERE id = ? AND company_id = ?`)
+        .bind(ts, admin?.username ?? null, reason, ts, id, user.company_id).run();
+      return c.json({ success: true, message: 'Cow archived. All history is preserved and it can be restored.', archived: true });
+    }
+
+    const deps = await cowDependencies(db, id);
+    const total = Object.values(deps).reduce((a, b) => a + b, 0);
+    if (total > 0) {
+      return c.json({ success: false, error: 'This cow has linked records, so permanent deletion is not available. Archive it instead.', code: 'has_dependencies', dependencies: deps }, 409);
+    }
+    const confirm = c.req.header('X-Confirm-Delete') ?? '';
+    if (!confirm || confirm !== (cow.ear_tag ?? cow.id)) {
+      return c.json({ success: false, error: 'Second confirmation required: send the ear-tag number in the X-Confirm-Delete header', code: 'confirmation_required' }, 422);
+    }
+    await db.prepare(`DELETE FROM cows WHERE id = ? AND company_id = ?`).bind(id, user.company_id).run();
+    return c.json({ success: true, message: 'Cow permanently deleted', deleted: true });
   } catch (err) {
+    console.error('DELETE /cows error:', err);
     return c.json({ success: false, error: 'Failed to delete cow' }, 500);
   }
+});
+
+/** POST /cows/:id/restore — bring an archived cow back into active lists. */
+dairy.post('/cows/:id/restore', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const r = await c.env.DB.prepare(`UPDATE cows SET deleted_at = NULL, archived_by = NULL, archive_reason = NULL, updated_at = ? WHERE id = ? AND company_id = ? AND deleted_at IS NOT NULL`)
+    .bind(now(), id, user.company_id).run();
+  if (!r.meta?.changes) return c.json({ success: false, error: 'Cow not found or not archived' }, 404);
+  return c.json({ success: true, message: 'Cow restored' });
 });
 
 // ── Milk Records ──────────────────────────────────────────────────────────────
