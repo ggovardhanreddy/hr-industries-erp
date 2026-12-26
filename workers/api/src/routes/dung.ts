@@ -8,6 +8,7 @@ dung.use('*', authMiddleware);
 
 // ── Zod Schemas ────────────────────────────────────────────────────────────────
 
+const SHED_ENUM = z.enum(['HR', 'LR']);
 const DungCollectionSchema = z.object({
   collection_date: z.string(),
   collection_time: z.string().optional(),
@@ -22,6 +23,7 @@ const DungCollectionSchema = z.object({
 });
 
 const DungSaleSchema = z.object({
+  shed: SHED_ENUM.optional(),
   sale_date: z.string(),
   customer_id: z.string().optional(),
   customer_name: z.string().optional(),
@@ -148,13 +150,13 @@ dung.post('/sales', async (c) => {
       .prepare(
         `INSERT INTO dung_sales
            (id, company_id, sale_date, customer_id, customer_name, quantity, unit,
-            rate_per_unit, total_amount, amount_received, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+            rate_per_unit, total_amount, amount_received, shed, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .bind(
         id, user.company_id, d.sale_date, d.customer_id ?? null, d.customer_name ?? null,
         d.quantity, d.unit ?? 'kg', d.rate_per_unit, d.total_amount,
-        d.amount_received ?? 0, ts,
+        d.amount_received ?? 0, d.shed ?? null, ts,
       )
       .run();
 
@@ -230,6 +232,41 @@ dung.get('/summary', async (c) => {
   } catch (err) {
     return c.json({ success: false, error: 'Failed to fetch dung summary' }, 500);
   }
+});
+
+
+const KG: Record<string, number> = { kg: 1, tonne: 1000 };
+
+/**
+ * GET /dung/ledger?from=&to= — shed-wise stock in kg: opening + collected - sold - disposed = closing.
+ * A collection belongs to a shed when source_type='shed' and source_id (or label) is HR / LR.
+ * Quantities in units that cannot be converted to kg (bags, loads, trolley) are reported separately, never guessed.
+ */
+dung.get('/ledger', async (c) => {
+  const user = c.get('user');
+  const { from = '0000-01-01', to = '9999-12-31' } = c.req.query();
+  const db = c.env.DB;
+  const col = await db.prepare(`SELECT collection_date d, COALESCE(NULLIF(source_id,''), source_label) s, source_type t, quantity q, unit u, processing_type p FROM dung_collections WHERE company_id = ? AND collection_date <= ?`)
+    .bind(user.company_id, to).all<{ d: string; s: string | null; t: string; q: number; u: string; p: string | null }>();
+  const sales = await db.prepare(`SELECT sale_date d, shed s, quantity q, unit u FROM dung_sales WHERE company_id = ? AND sale_date <= ?`)
+    .bind(user.company_id, to).all<{ d: string; s: string | null; q: number; u: string }>();
+  const keys = ['HR', 'LR', 'UNASSIGNED'];
+  const out: Record<string, any> = {};
+  for (const k of keys) out[k] = { opening: 0, collected: 0, sold: 0, disposed: 0, closing: 0, unconverted_units: 0 };
+  const shedOf = (t: string | null, s: string | null) => (t === 'shed' || t == null) && (s === 'HR' || s === 'LR') ? s : 'UNASSIGNED';
+  const add = (k: string, d: string, field: 'collected' | 'sold' | 'disposed', kg: number | null) => {
+    if (kg == null) { out[k].unconverted_units += 1; return; }
+    if (d < from) out[k].opening += field === 'collected' ? kg : -kg; else out[k][field] += kg;
+  };
+  for (const r of col.results) {
+    const k = shedOf(r.t, r.s), f = KG[r.u];
+    add(k, r.d, 'collected', f ? r.q * f : null);
+    if (r.p === 'disposed') add(k, r.d, 'disposed', f ? r.q * f : null);
+    if (r.p === 'sold') { /* sold quantity is recorded through /sales; do not double count */ }
+  }
+  for (const r of sales.results) add(r.s === 'HR' || r.s === 'LR' ? r.s : 'UNASSIGNED', r.d, 'sold', KG[r.u] ? r.q * KG[r.u] : null);
+  for (const k of keys) { const o = out[k]; o.closing = o.opening + o.collected - o.sold - o.disposed; }
+  return c.json({ success: true, data: { unit: 'kg', from, to, sheds: out } });
 });
 
 export default dung;

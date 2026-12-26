@@ -151,6 +151,24 @@ dairy.get('/cows-shed-summary', async (c) => {
   return c.json({ success: true, data: { ...out, total: out.HR + out.LR + out.UNASSIGNED } });
 });
 
+/** GET /milk-by-shed?from=&to= — litres per shed (HR / LR / unassigned), from the cows' CURRENT shed. */
+dairy.get('/milk-by-shed', async (c) => {
+  const user = c.get('user');
+  const { from = '0000-01-01', to = '9999-12-31' } = c.req.query();
+  const rows = await c.env.DB.prepare(
+    `SELECT CASE WHEN w.shed IN ('HR','LR') THEN w.shed ELSE 'UNASSIGNED' END AS shed,
+            SUM(m.morning_qty) AS morning, SUM(m.evening_qty) AS evening, SUM(m.rejected_qty) AS rejected,
+            SUM(m.morning_qty + m.evening_qty - m.rejected_qty) AS net, COUNT(DISTINCT m.cow_id) AS cows
+       FROM milk_records m JOIN cows w ON w.id = m.cow_id
+      WHERE m.company_id = ? AND m.collection_date BETWEEN ? AND ? GROUP BY 1`,
+  ).bind(user.company_id, from, to).all<Record<string, number | string>>();
+  const out: Record<string, any> = {};
+  for (const k of ['HR', 'LR', 'UNASSIGNED']) out[k] = { morning: 0, evening: 0, rejected: 0, net: 0, cows: 0 };
+  for (const r of rows.results) out[r.shed as string] = r;
+  const total = Object.values(out).reduce((a: number, r: any) => a + Number(r.net || 0), 0);
+  return c.json({ success: true, data: { unit: 'litres', from, to, sheds: out, total_net: total } });
+});
+
 const TransferSchema = z.object({
   new_shed: z.enum(['HR', 'LR']),
   transfer_date: z.string().min(8).optional(),
