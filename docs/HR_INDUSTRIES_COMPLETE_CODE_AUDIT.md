@@ -248,3 +248,19 @@ All nine items in section 2 were broken before this audit's fixes. Still broken 
 ## 10. Items the audit could not establish
 
 Web screen behaviour in a browser, live D1/R2 behaviour, Flutter, Core Web Vitals, real administrator sign-in on the live site, existing live medicine records and image references (cannot be read from here), and whether `next build` succeeds (deploy history suggests it does).
+
+## Addendum: follow-up work after this report was first written
+
+Tests: 119 of 119 pass (`npm test` in `workers/api`). All of the below is API-level evidence. Web screens were type-checked only.
+
+| Item | Before | Now | Evidence | Still open |
+|---|---|---|---|---|
+| Public exposure of costs and suppliers | PARTIAL | WORKING (API-tested) | `public-exposure.test`: public responses drop cost, bill, supplier, price, salary and contact keys; `/purchasing` is admin only; search no longer returns suppliers to the public | Key-name list is a safety net, not a per-route review of every field |
+| Feed stock per shed | MISSING | WORKING (API-tested) | `feed-shed.test`, migration 0020: purchases, wastage and distributions need a shed; Shed A cannot use Shed B stock; transfers keep the total; existing stock starts "not allocated" | Web panel not browser-tested; mobile has no feed screen |
+| Closed day locks records | MISSING | PARTIAL (API-tested) | `closed-day-salary.test`: new records dated a closed day get 423 until reopened | Reads the date from the request body only, so edits that do not resend a date and multipart uploads are not caught |
+| Salary and advance recovery | BROKEN link | WORKING (API-tested) | migration 0021: a paid salary recovers advances oldest first, net must equal basic + allowances − deductions − recovery, cancel reverses, overdraw refused | Payroll run screen for many employees not built |
+| Backup restore and schedule | PARTIAL | PARTIAL (API-tested) | `backup-restore.test`: restore is additive (adds missing rows, never overwrites or deletes); nightly verified snapshot at about 01:30 IST; download button fixed (it used a removed token) | Not run against live D1/R2. No retention clean-up (nothing is ever deleted) |
+| Goods receipts into stock ledgers | PARTIAL | WORKING (API-tested) | `receipts.test`: medicine batches and feed per shed are posted; expired medicine refused | – |
+| Ear-tag change | BROKEN | WORKING (API-tested) | `fk-regressions2.test`: the history row used the user id for an employee column and always returned 500 | – |
+| Other employee-linked creates (cleaning, facilities, dung worker, breeding, collector) | UNVERIFIED | PARTIAL | Code review found no further place that stores a user id in an employee column. A wrong employee id typed by a client still gives 500, not 400 | Add 400 validation |
+| Flutter app | PARTIAL | PARTIAL (unchanged) | Not started: there is no Flutter compiler here, and untested Dart could break the build | Medicine, feed, dung, milk-sales, closing, approvals, shed and photo screens; secure token storage |
