@@ -49,6 +49,8 @@ export type Env = {
     SESSIONS: KVNamespace;
     JWT_SECRET: string;
     SITE_URL: string;
+    /** "true" = login disabled: every request runs as the company owner. Set "false" to re-enable login. */
+    AUTH_DISABLED?: string;
     /** Demo mode — set "true" to enable public read-only access */
     DEMO_MODE: string;
     /** Shared token used by the web app when DEMO_MODE is "true" */

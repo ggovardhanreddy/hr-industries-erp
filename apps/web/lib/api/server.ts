@@ -70,6 +70,23 @@ export async function serverApi<T>(path: string, options: RequestInit = {}): Pro
 export async function getServerUser() {
   try {
     const token = await getToken();
+    if (!token && process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true') {
+      // Login disabled: the API runs every request as the company owner.
+      const res = await fetch(`${API_URL}/api/v1/auth/me`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const u = ((await res.json()) as any)?.user;
+      if (!u) return null;
+      return {
+        id: u.id as string,
+        email: u.email as string,
+        full_name: (u.full_name as string | undefined) ?? (u.email as string),
+        role: u.role as string,
+        company_id: u.company_id as string,
+        partner_id: (u.partner_id as string | null) ?? null,
+        avatar_url: null,
+        permissions: [],
+      };
+    }
     if (!token) return null;
     const payload = decodeJwtPayload(token);
     if (!payload || !payload.sub) return null;

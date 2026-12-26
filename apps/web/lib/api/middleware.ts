@@ -48,6 +48,14 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Login disabled (NEXT_PUBLIC_AUTH_DISABLED=true): never redirect to the login page.
+  if (process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true') {
+    if (pathname.startsWith('/auth')) {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
+    return NextResponse.next();
+  }
+
   // Read token from cookie — works reliably in middleware
   const rawToken = request.cookies.get('hrg_session')?.value;
   const isAuthRoute = pathname.startsWith('/auth');
