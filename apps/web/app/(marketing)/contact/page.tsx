@@ -12,7 +12,13 @@ const contactDetails = [
   {
     icon: '📍',
     label: 'Address',
-    value: 'HR INDUSTIES, Nandyal District,\nAndhra Pradesh — 518 XXX, India',
+    value: 'HR INDUSTIES\nReddivaripalli, Devaptla Post, Sambepalli Mandal,\nAnnamayya District, Andhra Pradesh — 516215, India',
+    link: 'https://maps.app.goo.gl/Q87nPtm4Z1tK9nqA8',
+  },
+  {
+    icon: '👤',
+    label: 'Founder',
+    value: 'G Hemanth Kumar Reddy',
     link: null,
   },
   {
@@ -194,9 +200,9 @@ export default function ContactPage() {
                   <div className="text-4xl">📍</div>
                   <div>
                     <div className="text-white font-bold mb-0.5">HR INDUSTIES</div>
-                    <div className="text-white/60 text-sm">Nandyal District, Andhra Pradesh, India</div>
+                    <div className="text-white/60 text-sm">Reddivaripalli, Devaptla Post, Sambepalli Mandal, Annamayya District, Andhra Pradesh 516215</div>
                     <a
-                      href="https://maps.google.com/?q=Nandyal,Andhra Pradesh,India"
+                      href="https://maps.app.goo.gl/Q87nPtm4Z1tK9nqA8"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[#C5A45A] text-xs font-semibold mt-2 hover:underline"
