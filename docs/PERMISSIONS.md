@@ -32,3 +32,8 @@ Authentication is now enforced for real. `AUTH_DISABLED` and the old JWT login n
 
 Delete rules: cows are **archived** by default (history and status kept, restorable). Permanent delete is offered only when no linked records exist and needs a second confirmation (the ear tag). The API returns 409 with the dependency list otherwise.
 The per-role matrix in `permissions.ts` (manager, vet, ...) is unchanged and still applies to the admin identity (role `owner`).
+
+### Delete / archive by module (admin only)
+- **Archive (reversible, history kept):** cows (own flow), calves, employees, suppliers, customers, paper machines, poultry batches, cow journal notes. `DELETE /api/v1/records/<kind>/<id>`, restore with `POST .../restore`, list with `GET /api/v1/records/<kind>/archived`.
+- **Remove after explicit confirmation (full row saved to the audit log first):** milk, egg, cleaning, dung, health observation and record, breeding, task, facility, poultry feed and bird count, paper production, calf weight and milk-feeding lines. Needs header `X-Confirm-Delete: delete`.
+- **Never deleted (use cancel/reversal):** payments, bills, invoices, journal entries, stock movements, goods receipts, purchase orders, milk sales, salary payments, medicine batches. The API answers 405 `use_reversal`.

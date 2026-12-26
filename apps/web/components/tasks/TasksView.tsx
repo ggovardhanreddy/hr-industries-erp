@@ -1,5 +1,6 @@
 'use client';
 
+import { RemoveRecordButton } from '@/components/shared/RemoveRecordButton';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
@@ -202,7 +203,8 @@ export function TasksView() {
                           </button>
                         )}
                       </td>
-                    </tr>
+                    <td className="px-3 py-3"><RemoveRecordButton kind="tasks" id={task.id} label={String(task.title)} mode="remove" /></td>
+</tr>
                   );
                 })}
               </tbody>

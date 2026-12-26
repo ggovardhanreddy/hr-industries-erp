@@ -24,6 +24,7 @@ export const PRIVATE_GET_PREFIXES = [
   '/api/v1/notifications',
   '/api/v1/dashboard',
   '/api/v1/auth/audit-log',
+  '/api/v1/records',
 ];
 // Routes that must be reachable without a session.
 const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);

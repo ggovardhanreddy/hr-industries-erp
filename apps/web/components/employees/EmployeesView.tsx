@@ -1,5 +1,6 @@
 'use client';
 
+import { RemoveRecordButton } from '@/components/shared/RemoveRecordButton';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
@@ -524,7 +525,8 @@ export function EmployeesView() {
                         </button>
                       </div>
                     </td>
-                  </tr>
+                  <td className="px-3 py-3"><RemoveRecordButton kind="employees" id={emp.id} label={String(emp.full_name)} mode="archive" /></td>
+</tr>
                 ))}
               </tbody>
             </table>
