@@ -152,8 +152,8 @@ test('lockout after repeated failures; correct password refused while locked; pe
   assert.equal((await c.login('Govardhan', TEST_ADMINS.Govardhan)).status, 200);
   const t = mk(); t.state.ip = '10.4.4.4';
   let last;
-  for (let i = 0; i < 12; i++) last = await t.login('Mallory' + i, 'nope-nope-nope');
-  assert.equal(last.status, 429, 'IP is throttled after 10 failures');
+  for (let i = 0; i < 32; i++) last = await t.login('Mallory' + i, 'nope-nope-nope');
+  assert.equal(last.status, 429, 'IP is throttled after 30 failures');
 });
 
 test('TEST 5/6/7 cow lifecycle: archive keeps history, hidden from active list, visible in archive, restore', async () => {
@@ -291,4 +291,31 @@ test('every mutation route in the source sits behind the global gate (static sca
   const idx = fs.readFileSync('src/index.ts', 'utf8');
   assert.ok(idx.indexOf("app.use('/api/v1/*', accessControl)") > 0 && idx.indexOf("app.use('/api/v1/*', accessControl)") < idx.indexOf("app.route('/api/v1/dairy'"), 'gate registered before routes');
   assert.ok(!/AUTH_DISABLED/.test(fs.readFileSync('wrangler.toml', 'utf8')), 'AUTH_DISABLED removed from deploy config');
+});
+
+test('provision-admins.mjs: output verifies at login, rejects unknown/short passwords, leaks no plaintext', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const d = makeD1(); migrate(d);
+  d.raw.exec(`INSERT INTO companies (id,name) VALUES ('x','x'); INSERT INTO users (id,email,password_hash,full_name) VALUES ('u','o@x.in','x','O');
+    INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('p','comp-hrind-001','u','O','o@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');`);
+  const env2 = { DB: d, STORAGE: makeR2() };
+  const run = (extra = [], pw = { ADMIN_PASSWORD_HEMANTH: 'provisioned-Hemanth-pw1', ADMIN_PASSWORD_GOVARDHAN: 'provisioned-Govardhan-pw1', ADMIN_PASSWORD_LOHITHA: 'provisioned-Lohitha-pw1' }) =>
+    spawnSync('node', ['../../scripts/provision-admins.mjs', '--sql-only', ...extra], { env: { ...process.env, ...pw }, encoding: 'utf8' });
+  const out = run();
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(!out.stdout.includes('provisioned-Hemanth-pw1') && !out.stderr.includes('provisioned-'), 'no plaintext in output');
+  d.raw.exec(out.stdout);
+  assert.equal(d.raw.prepare(`SELECT COUNT(*) n FROM admin_users`).get().n, 3);
+  const c = makeClient(app, env2);
+  assert.equal((await c.login('Lohitha', 'provisioned-Lohitha-pw1')).status, 200, 'script hash is accepted by the Worker');
+  c.logout();
+  assert.equal((await c.login('Lohitha', 'wrong-wrong-wrong')).status, 401);
+  // re-provisioning resets password, clears lock, revokes sessions
+  const again = run(['--only', 'Lohitha'], { ADMIN_PASSWORD_LOHITHA: 'provisioned-Lohitha-new2' });
+  d.raw.exec(again.stdout);
+  assert.equal(d.raw.prepare(`SELECT COUNT(*) n FROM admin_users`).get().n, 3, 'still exactly three');
+  assert.equal((await makeClient(app, env2).login('Lohitha', 'provisioned-Lohitha-new2')).status, 200);
+  // short password and unknown administrator are refused
+  assert.equal(run([], { ADMIN_PASSWORD_HEMANTH: 'short', ADMIN_PASSWORD_GOVARDHAN: 'x', ADMIN_PASSWORD_LOHITHA: 'x' }).status, 2);
+  assert.equal(run(['--only', 'Mallory']).status, 2);
 });

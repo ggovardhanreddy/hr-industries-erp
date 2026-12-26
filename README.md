@@ -45,11 +45,21 @@ It runs each file, then checks that every column and key table exists, and fails
 
 ---
 
-## Login
+## Access model (administrators)
 
-Login is currently **disabled**: every request runs as the company owner
-(`AUTH_DISABLED = "true"` in `workers/api/wrangler.toml` and `NEXT_PUBLIC_AUTH_DISABLED` in the deploy workflow).
-Anyone with the link can view and change all data. To turn login back on, set both to `false` and redeploy.
+* **Anyone** can view the public parts of the site without signing in (dairy, cows, calves, health, medicines, feed, milk, cleaning, dung, purchasing, inventory, poultry, paper, tasks, activities).
+* **Only Hemanth, Govardhan and Lohitha** can add, edit, delete, upload, approve or change anything. Every write needs a valid administrator session, checked by the Worker on every request (`workers/api/src/middleware/access.ts`). Hiding a button is never the protection.
+* Employee, finance, documents, partners, dashboard totals, backups, sales, notifications and the audit log are **admin-only even to read**.
+* There is no registration. Accounts are created only by `scripts/provision-admins.mjs` (run by the owner; passwords are typed at a hidden prompt, hashed locally, and only the hash reaches the database).
+* Sessions: HttpOnly + Secure + SameSite=Strict cookie (web), CSRF token on writes, 12 h expiry; mobile uses a 7-day bearer token. Login is rate limited and locks an account for 15 minutes after 5 failures. Everything is written to the audit log (Asia/Kolkata in the UI).
+
+First-time setup after the deploy that applies migration `0012_admin_auth.sql`:
+
+```
+node scripts/provision-admins.mjs          # needs wrangler logged in (CLOUDFLARE_API_TOKEN) ; prompts for 3 passwords
+```
+
+Until this is run nobody can sign in and the site is read-only for everyone.
 
 ---
 

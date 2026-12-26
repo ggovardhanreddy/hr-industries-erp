@@ -60,6 +60,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (confirmed == true && mounted) {
+      try { await hrGroupsApi.post('/api/v1/auth/logout', {}); } catch (_) {} // revoke server-side
       await hrGroupsApi.clearToken();
       if (mounted) context.go('/auth/login');
     }
@@ -262,9 +263,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           width: double.infinity,
           height: 50,
           child: OutlinedButton.icon(
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('Sign Out',
+            onPressed: hrGroupsApi.isAuthenticated ? _signOut : () => context.go('/auth/login'),
+            icon: Icon(hrGroupsApi.isAuthenticated ? Icons.logout_rounded : Icons.login_rounded, size: 18),
+            label: Text(hrGroupsApi.isAuthenticated ? 'Sign Out' : 'Administrator Sign In',
                 style: TextStyle(
                     fontSize: 15, fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(

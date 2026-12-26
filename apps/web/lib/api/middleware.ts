@@ -1,39 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-/** Decode JWT payload and check if it's expired — no secret needed */
-function isTokenAlive(token: string): boolean {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return false;
-    // Base64url → Base64 (replace chars + add required padding)
-    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64 + '=='.slice(0, (4 - (b64.length % 4)) % 4);
-    const payload = JSON.parse(atob(padded)) as { exp?: number };
-    if (!payload.exp) return false;
-    // Allow 10s clock skew
-    return Date.now() / 1000 < payload.exp - 10;
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Public marketing routes — no auth required.
- * Matches exact paths or prefixes (e.g. /about, /about/anything).
+ * Page-level routing. The whole site is publicly viewable EXCEPT pages that show employee,
+ * financial, document or audit data, which send visitors without an administrator cookie to the
+ * sign-in page. This is a convenience redirect only: the cookie is not validated here.
+ * Real enforcement is in the Worker API (every private read and every write needs a valid admin session).
  */
-const PUBLIC_PATHS = ['/', '/about', '/farm', '/operations', '/contact', '/install'];
+const ADMIN_ONLY_PAGES = [
+  '/employees', '/finance', '/documents', '/partners', '/audit', '/settings',
+  '/sales', '/approvals', '/reports/finance', '/dashboard',
+  '/bank', '/bills', '/invoices', '/payments', '/milk-sales', '/backups', '/notifications',
+];
 
-function isPublicPath(pathname: string): boolean {
-  if (PUBLIC_PATHS.includes(pathname)) return true;
-  // Allow sub-paths of public marketing pages
-  return PUBLIC_PATHS.slice(1).some((p) => pathname.startsWith(p + '/'));
-}
+const needsAdmin = (pathname: string) =>
+  ADMIN_ONLY_PAGES.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
-/** JWT cookie auth guard */
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Skip static assets and internal API routes immediately
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/') ||
@@ -43,49 +27,17 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ── Public marketing pages — always accessible without auth ──
-  if (isPublicPath(pathname)) {
-    return NextResponse.next();
+  const hasAdminCookie = !!request.cookies.get('hrg_admin')?.value;
+
+  // Signed-in admin opening the sign-in page: send them on.
+  if (pathname.startsWith('/auth/login') && hasAdminCookie) {
+    return NextResponse.redirect(new URL(request.nextUrl.searchParams.get('next') || '/dairy', request.url));
   }
 
-  // Login disabled (NEXT_PUBLIC_AUTH_DISABLED=true): never redirect to the login page.
-  if (process.env.NEXT_PUBLIC_AUTH_DISABLED === 'true') {
-    if (pathname.startsWith('/auth')) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-    return NextResponse.next();
-  }
-
-  // Read token from cookie — works reliably in middleware
-  const rawToken = request.cookies.get('hrg_session')?.value;
-  const isAuthRoute = pathname.startsWith('/auth');
-
-  // Check if the token is actually valid (not just present)
-  const hasValidToken = !!rawToken && isTokenAlive(rawToken);
-
-  // Token exists but is expired/malformed → clear it and redirect to login
-  if (rawToken && !hasValidToken) {
-    const response = NextResponse.redirect(new URL('/auth/login', request.url));
-    response.cookies.delete('hrg_session');
-    return response;
-  }
-
-  // No valid token and not on an auth page → redirect to login
-  if (!hasValidToken && !isAuthRoute) {
-    return NextResponse.redirect(new URL('/auth/login', request.url));
-  }
-
-  // Valid token on an auth page → redirect to dashboard
-  if (hasValidToken && isAuthRoute) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
-  }
-
-  // ── Inject token into a request header so server components can read it
-  // via headers() — more reliable than cookies() on Cloudflare Pages edge
-  if (hasValidToken && rawToken) {
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set('x-auth-token', rawToken);
-    return NextResponse.next({ request: { headers: requestHeaders } });
+  if (needsAdmin(pathname) && !hasAdminCookie) {
+    const url = new URL('/auth/login', request.url);
+    url.searchParams.set('next', pathname + request.nextUrl.search);
+    return NextResponse.redirect(url);
   }
 
   return NextResponse.next();

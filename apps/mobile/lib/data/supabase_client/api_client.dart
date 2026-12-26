@@ -104,8 +104,15 @@ class HRGroupsApiClient {
 
   void _checkAuth(int statusCode) {
     if (statusCode == 401) {
+      // Reads are public; a 401 means an administrator session is required (or has expired).
+      final hadSession = _token != null;
       clearToken();
-      throw const ApiException('Session expired. Please login again.', 401);
+      throw ApiException(
+        hadSession
+            ? 'Session expired. Please sign in again as administrator.'
+            : 'Administrator sign-in required. Sign in from Settings to make changes.',
+        401,
+      );
     }
   }
 

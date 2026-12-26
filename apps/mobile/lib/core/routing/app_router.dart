@@ -32,9 +32,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final isAuthenticated = hrGroupsApi.isAuthenticated;
       final isAuth = state.matchedLocation.startsWith('/auth');
 
-      if (!isAuthenticated && !isAuth) {
-        return '/auth/login';
-      }
+      // Public viewers may browse read-only. The API refuses every write without an
+      // administrator session, and the app prompts for sign-in when a write is rejected.
       if (isAuthenticated && isAuth) {
         return '/dashboard';
       }

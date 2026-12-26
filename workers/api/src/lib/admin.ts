@@ -14,7 +14,7 @@ export const WEB_SESSION_HOURS = 12;
 export const MOBILE_SESSION_DAYS = 7;
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MINUTES = 15;
-export const IP_FAILURE_LIMIT = 10; // failures per IP per 15 minutes
+export const IP_FAILURE_LIMIT = 30; // failures per IP per 15 minutes (the web proxy may share one egress IP)
 export const MIN_PASSWORD_LENGTH = 12;
 
 const hex = (b: ArrayBuffer | Uint8Array) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');

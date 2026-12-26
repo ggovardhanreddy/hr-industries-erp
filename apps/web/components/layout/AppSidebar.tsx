@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import type { Partner } from '@hr-industries/types';
 import { useRouter } from 'next/navigation';
+import { useAdminAuth } from '@/components/auth/AdminAuth';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -99,19 +100,7 @@ export function AppSidebar({ partner }: AppSidebarProps) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
 
-  const handleLogout = async () => {
-    // Call API logout endpoint to invalidate server session, then clear local cookie
-    try {
-      await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL ?? 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/logout`,
-        { method: 'POST', credentials: 'include' },
-      );
-    } catch {
-      // Best-effort — clear cookie regardless
-    }
-    document.cookie = 'hrg_session=; path=/; max-age=0; SameSite=Lax';
-    router.push('/auth/login');
-  };
+  const { logout: handleLogout } = useAdminAuth();
 
   return (
     <aside

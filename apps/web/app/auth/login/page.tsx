@@ -1,196 +1,53 @@
 'use client';
 
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
-import Image from 'next/image';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { Loader2, Lock } from 'lucide-react';
+import { adminLogin } from '@/components/auth/AdminAuth';
 
-const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-});
+function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-type LoginFormData = z.infer<typeof loginSchema>;
-
-export default function LoginPage() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginFormData>({
-    resolver: zodResolver(loginSchema),
-  });
-
-  const onSubmit = async (data: LoginFormData) => {
-    setIsLoading(true);
-    setAuthError(null);
-
-    // Clear any stale cookie first to prevent redirect loops
-    document.cookie = 'hrg_session=; path=/; max-age=0; SameSite=Lax';
-
-    try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || 'https://hrgroups-api.govardhan-reddy-g-94.workers.dev'}/api/v1/auth/login`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: data.email, password: data.password }),
-          credentials: 'include',
-        }
-      );
-      const result = await response.json() as { success: boolean; token?: string; error?: string };
-
-      if (!result.success || !result.token) {
-        setAuthError(result.error || 'Invalid email or password');
-        return;
-      }
-
-      // Store token in cookie — use a hard redirect so the browser
-      // sends the cookie with the first request to the edge middleware
-      document.cookie = `hrg_session=${result.token}; path=/; max-age=${7 * 24 * 60 * 60}; SameSite=Lax; Secure`;
-      // Hard redirect — full page load ensures middleware sees the cookie
-      window.location.href = '/dashboard';
-    } catch {
-      setAuthError('Unable to connect. Please check your connection and try again.');
-    } finally {
-      setIsLoading(false);
-    }
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
+    const r = await adminLogin(username.trim(), password);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    const next = params.get('next');
+    // Only same-site relative paths: never redirect to an attacker-supplied URL.
+    window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dairy';
   };
-
+  const input = 'w-full mt-1 px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500';
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-navy-900 via-brand-navy-800 to-brand-green-900 flex items-center justify-center p-4">
-      {/* Background pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute inset-0" style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, white 1px, transparent 0)`,
-          backgroundSize: '40px 40px'
-        }} />
-      </div>
-
-      <div className="relative w-full max-w-md">
-        {/* Logo / Brand */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white/95 backdrop-blur-sm mb-4 p-1 shadow-lg">
-            <Image
-              src="/logo.jpg"
-              alt="HR Industries"
-              width={72}
-              height={72}
-              className="object-contain rounded-xl"
-            />
-          </div>
-          <h1 className="text-3xl font-bold text-white mb-1">HR Industries</h1>
-          <p className="text-white/70 text-sm">
-            Group of Companies · HR Farms · Poultry · Paper
-          </p>
+    <div className="min-h-screen bg-[#0B1F3A] flex items-center justify-center p-4">
+      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-7 space-y-4">
+        <div className="text-center">
+          <span className="inline-flex p-3 rounded-xl bg-[#0B1F3A] text-[#C9A227] mb-3"><Lock className="w-5 h-5" /></span>
+          <h1 className="text-lg font-semibold text-gray-900">HR INDUSTRIES</h1>
+          <p className="text-sm text-gray-500">Administrator sign-in</p>
         </div>
-
-        {/* Login Card */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-            Sign in
-          </h2>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">
-            Enter your credentials to access the ERP system
-          </p>
-
-          {authError && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-              <p className="text-sm text-red-700 dark:text-red-400">{authError}</p>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Email address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  {...register('email')}
-                  type="email"
-                  autoComplete="email"
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-navy-500 focus:border-transparent text-sm"
-                  placeholder="partner@hrgroups.com"
-                />
-              </div>
-              {errors.email && (
-                <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>
-              )}
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  {...register('password')}
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  className="w-full pl-10 pr-10 py-2.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-navy-500 focus:border-transparent text-sm"
-                  placeholder="Enter your password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="mt-1 text-xs text-red-500">{errors.password.message}</p>
-              )}
-            </div>
-
-            {/* Forgot Password */}
-            <div className="flex justify-end">
-              <Link
-                href="/auth/forgot-password"
-                className="text-sm text-brand-navy-600 dark:text-brand-navy-400 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-brand-navy-900 hover:bg-brand-navy-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition-colors text-sm"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                'Sign in to HR Industries'
-              )}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-gray-400">
-            HR Industries · Private Business ERP · Access restricted
-          </p>
-        </div>
-      </div>
+        <label className="block text-sm text-gray-700">Username
+          <input className={input} autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        </label>
+        <label className="block text-sm text-gray-700">Password
+          <input className={input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        <button type="submit" disabled={busy} className="w-full py-2.5 rounded-lg bg-[#0B1F3A] text-white text-sm font-medium hover:bg-[#12305a] disabled:opacity-60 inline-flex items-center justify-center gap-2">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />}Sign in
+        </button>
+        <p className="text-center text-xs text-gray-500">Viewing only? <Link href="/dairy" className="text-[#176B4A] hover:underline">Continue as public viewer</Link></p>
+      </form>
     </div>
   );
+}
+
+export default function LoginPage() {
+  return <Suspense><LoginForm /></Suspense>;
 }
