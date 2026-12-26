@@ -43,7 +43,7 @@ export function Navbar() {
             </div>
             <div className="leading-none">
               <span className="font-black text-white text-lg tracking-tight">HR FARMS</span>
-              <span className="block text-[#C5A45A] text-[9px] font-semibold tracking-widest uppercase">HR INDUSTIES</span>
+              <span className="block text-[#C5A45A] text-[9px] font-semibold tracking-widest uppercase">HR INDUSTRIES</span>
             </div>
           </Link>
 

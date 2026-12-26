@@ -1,4 +1,4 @@
-# HR INDUSTIES ERP — Phase 1 Gap Report
+# HR INDUSTRIES ERP — Phase 1 Gap Report
 *Generated: 2026-12-25 | Auditor: Auto*
 
 ---

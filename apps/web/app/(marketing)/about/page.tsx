@@ -4,8 +4,8 @@ import { Navbar } from "@/components/marketing/Navbar";
 import { Footer } from "@/components/marketing/Footer";
 
 export const metadata: Metadata = {
-  title: "About HR INDUSTIES | HR Farms",
-  description: "Learn about HR INDUSTIES — our dairy farm, poultry division, paper industry and technology mission.",
+  title: "About HR INDUSTRIES | HR Farms",
+  description: "Learn about HR INDUSTRIES — our dairy farm, poultry division, paper industry and technology mission.",
   robots: "index, follow",
 };
 
@@ -17,8 +17,8 @@ export default function AboutPage() {
         <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: "linear-gradient(#176B4A 1px,transparent 1px),linear-gradient(90deg,#176B4A 1px,transparent 1px)", backgroundSize: "50px 50px" }} />
         <div className="container mx-auto px-6 relative z-10 text-center max-w-3xl">
           <span className="inline-block bg-[#C5A45A]/20 text-[#C5A45A] text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">Our Story</span>
-          <h1 className="text-5xl font-black text-white mb-6 leading-tight">About HR INDUSTIES</h1>
-          <p className="text-white/65 text-lg leading-relaxed">HR INDUSTIES is a diversified agricultural and industrial enterprise rooted in sustainable farming. We combine decades of farming expertise with modern technology to build profitable, transparent operations.</p>
+          <h1 className="text-5xl font-black text-white mb-6 leading-tight">About HR INDUSTRIES</h1>
+          <p className="text-white/65 text-lg leading-relaxed">HR INDUSTRIES is a diversified agricultural and industrial enterprise rooted in sustainable farming. We combine decades of farming expertise with modern technology to build profitable, transparent operations.</p>
         </div>
       </section>
 
@@ -28,7 +28,7 @@ export default function AboutPage() {
             <div>
               <span className="inline-block bg-[#176B4A]/10 text-[#176B4A] text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-4">Our Mission</span>
               <h2 className="text-4xl font-black text-[#142B45] mb-6 leading-tight">Modernising Indian agriculture, one farm at a time</h2>
-              <p className="text-gray-500 leading-relaxed mb-5">At HR INDUSTIES, traditional farming wisdom and modern technology are complementary strengths. Our ERP platform was born from our own experience managing hundreds of cattle, thousands of litres of milk, and dozens of workers.</p>
+              <p className="text-gray-500 leading-relaxed mb-5">At HR INDUSTRIES, traditional farming wisdom and modern technology are complementary strengths. Our ERP platform was born from our own experience managing hundreds of cattle, thousands of litres of milk, and dozens of workers.</p>
               <p className="text-gray-500 leading-relaxed">We built the tools we needed, and we operate them daily — a system forged in real farm work, not designed in a boardroom.</p>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -47,7 +47,7 @@ export default function AboutPage() {
         <div className="container mx-auto px-6 max-w-5xl">
           <div className="text-center mb-14">
             <span className="inline-block bg-[#142B45]/8 text-[#142B45] text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-4">Our Divisions</span>
-            <h2 className="text-4xl font-black text-[#142B45] mb-3">Three pillars of HR INDUSTIES</h2>
+            <h2 className="text-4xl font-black text-[#142B45] mb-3">Three pillars of HR INDUSTRIES</h2>
             <p className="text-gray-500 max-w-lg mx-auto">Dairy, Poultry, and Paper — diverse operations unified by one digital platform.</p>
           </div>
           <div className="space-y-6">
