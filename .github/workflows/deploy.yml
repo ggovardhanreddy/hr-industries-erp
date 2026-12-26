@@ -98,6 +98,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://hrgroups-api.govardhan-reddy-g-94.workers.dev
           NEXT_PUBLIC_SITE_URL: https://hrgroups.pages.dev
+          NEXT_PUBLIC_AUTH_DISABLED: 'true'
 
       - name: Install wrangler for deploy
         run: npm install -g wrangler
