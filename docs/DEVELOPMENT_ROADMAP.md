@@ -1,4 +1,4 @@
-# HR INDUSTIES ERP — Development Roadmap
+# HR INDUSTRIES ERP — Development Roadmap
 
 **Last updated:** 2026-12-25  
 **Current phase:** Phase 1 (Audit & Cleanup) — In Progress

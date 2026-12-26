@@ -4,7 +4,7 @@ import { Footer } from '@/components/marketing/Footer';
 
 export const metadata: Metadata = {
   title: 'Contact Us | HR Farms',
-  description: 'Get in touch with HR INDUSTIES — enquiries about our dairy, poultry, paper divisions or the ERP platform.',
+  description: 'Get in touch with HR INDUSTRIES — enquiries about our dairy, poultry, paper divisions or the ERP platform.',
   robots: 'index, follow',
 };
 
@@ -12,7 +12,7 @@ const contactDetails = [
   {
     icon: '📍',
     label: 'Address',
-    value: 'HR INDUSTIES\nReddivaripalli, Devaptla Post, Sambepalli Mandal,\nAnnamayya District, Andhra Pradesh — 516215, India',
+    value: 'HR INDUSTRIES\nReddivaripalli, Devaptla Post, Sambepalli Mandal,\nAnnamayya District, Andhra Pradesh — 516215, India',
     link: 'https://maps.app.goo.gl/Q87nPtm4Z1tK9nqA8',
   },
   {
@@ -30,8 +30,8 @@ const contactDetails = [
   {
     icon: '📧',
     label: 'Email',
-    value: 'info@hrindusties.com',
-    link: 'mailto:info@hrindusties.com',
+    value: 'info@hrindustries.com',
+    link: 'mailto:info@hrindustries.com',
   },
   {
     icon: '🕐',
@@ -42,10 +42,10 @@ const contactDetails = [
 ];
 
 const departments = [
-  { icon: '🐄', name: 'Dairy Division', email: 'dairy@hrindusties.com' },
-  { icon: '🐔', name: 'Poultry Division', email: 'poultry@hrindusties.com' },
-  { icon: '📄', name: 'Paper Industry', email: 'paper@hrindusties.com' },
-  { icon: '💻', name: 'ERP Support', email: 'erp@hrindusties.com' },
+  { icon: '🐄', name: 'Dairy Division', email: 'dairy@hrindustries.com' },
+  { icon: '🐔', name: 'Poultry Division', email: 'poultry@hrindustries.com' },
+  { icon: '📄', name: 'Paper Industry', email: 'paper@hrindustries.com' },
+  { icon: '💻', name: 'ERP Support', email: 'erp@hrindustries.com' },
 ];
 
 export default function ContactPage() {
@@ -59,7 +59,7 @@ export default function ContactPage() {
         <div className="absolute bottom-10 right-20 w-72 h-72 bg-[#C5A45A]/10 rounded-full blur-3xl" />
         <div className="container mx-auto px-6 relative z-10 text-center max-w-2xl">
           <span className="inline-block bg-[#176B4A]/30 text-green-300 text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full mb-6">Get in Touch</span>
-          <h1 className="text-5xl font-black text-white mb-5 leading-tight">Contact HR INDUSTIES</h1>
+          <h1 className="text-5xl font-black text-white mb-5 leading-tight">Contact HR INDUSTRIES</h1>
           <p className="text-white/65 text-lg leading-relaxed">
             Whether you&apos;re interested in our products, need ERP support, or want to learn more about our farm — we&apos;re here to help.
           </p>
@@ -199,7 +199,7 @@ export default function ContactPage() {
                 <div className="relative z-10 flex items-center gap-4">
                   <div className="text-4xl">📍</div>
                   <div>
-                    <div className="text-white font-bold mb-0.5">HR INDUSTIES</div>
+                    <div className="text-white font-bold mb-0.5">HR INDUSTRIES</div>
                     <div className="text-white/60 text-sm">Reddivaripalli, Devaptla Post, Sambepalli Mandal, Annamayya District, Andhra Pradesh 516215</div>
                     <a
                       href="https://maps.app.goo.gl/Q87nPtm4Z1tK9nqA8"
