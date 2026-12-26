@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
@@ -9,7 +9,7 @@ import {
   Baby, Pill, Utensils, ClipboardList, Droplets,
   DollarSign, FileText, Clock, Upload, Camera,
   AlertTriangle, CheckCircle, RefreshCw, QrCode,
-  TrendingUp, TrendingDown, Minus, MessageSquare, Activity,
+  TrendingUp, TrendingDown, Minus, MessageSquare, Activity, Pencil,
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, formatNumber } from '@/lib/utils';
 import { RecordMilkModal } from './RecordMilkModal';
@@ -17,6 +17,9 @@ import { AddHealthRecordModal } from './AddHealthRecordModal';
 import { AddCalfModal } from './AddCalfModal';
 import { RecordObservationModal } from '../health/RecordObservationModal';
 import { ConfirmDoseModal } from '../health/ConfirmDoseModal';
+import { EditCowModal } from './EditCowModal';
+import { PhotoDialog } from '../shared/PhotoDialog';
+import { AuthImage } from '../shared/AuthImage';
 import { CowJournal } from './CowJournal';
 import { EarTagHistory } from './EarTagHistory';
 
@@ -41,16 +44,6 @@ async function apiCall<T>(path: string, options?: RequestInit): Promise<T> {
   const data = await res.json();
   if (!res.ok) throw new Error((data as any).error || 'API error');
   return data as T;
-}
-
-async function uploadFile(formData: FormData): Promise<{ url: string }> {
-  const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/documents/upload`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
-  return res.json();
 }
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -261,9 +254,9 @@ export function CowDetailClient({
   const [showHealthModal, setShowHealthModal] = useState(false);
   const [showObsModal, setShowObsModal] = useState(false);
   const [confirmDose, setConfirmDose] = useState<any>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showPhotoDialog, setShowPhotoDialog] = useState(false);
   const [showCalfModal, setShowCalfModal] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Cow (refresh) ──
   const { data: cowData } = useQuery({
@@ -352,23 +345,6 @@ export function CowDetailClient({
   });
   const dueToday = (dueDosesAll as any[]).filter((d: any) => d.entity_type === 'cow' && d.entity_id === cowId);
 
-  // ── Photo upload ──
-  const photoMutation = useMutation({
-    mutationFn: async (file: File) => {
-      setUploadProgress(true);
-      const fd = new FormData();
-      fd.append('file', file);
-      const { url } = await uploadFile(fd);
-      await apiCall(`/api/v1/dairy/cows/${cowId}`, { method: 'PATCH', body: JSON.stringify({ photo_url: url }) });
-      return url;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['cow', cowId] });
-      setUploadProgress(false);
-    },
-    onError: () => setUploadProgress(false),
-  });
-
   // ─── Tabs config ─────────────────────────────────────────────────────────
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
@@ -405,22 +381,16 @@ export function CowDetailClient({
           {/* Photo + name */}
           <div className="flex items-center gap-4">
             <div className="relative group">
-              {cow.photo_url ? (
-                <img
-                  src={cow.photo_url}
-                  alt={cowDisplayName}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-200 dark:border-amber-700"
-                />
-              ) : (
-                <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-3xl">
-                  🐄
-                </div>
-              )}
-              {uploadProgress && (
-                <div className="absolute inset-0 rounded-2xl bg-black/40 flex items-center justify-center">
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                </div>
-              )}
+              <AuthImage
+                src={cow.photo_url}
+                alt={cowDisplayName}
+                className="w-16 h-16 rounded-2xl object-cover border-2 border-amber-200 dark:border-amber-700"
+                fallback={
+                  <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-3xl">
+                    🐄
+                  </div>
+                }
+              />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -446,22 +416,19 @@ export function CowDetailClient({
 
           {/* Action buttons */}
           <div className="flex gap-2 flex-wrap">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={e => {
-                const f = e.target.files?.[0];
-                if (f) photoMutation.mutate(f);
-              }}
-            />
             <button
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => setShowEditModal(true)}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-[#176B4A] hover:bg-green-700 rounded-lg transition-colors"
+            >
+              <Pencil className="w-4 h-4" />
+              Edit Cow
+            </button>
+            <button
+              onClick={() => setShowPhotoDialog(true)}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
             >
               <Camera className="w-4 h-4" />
-              Change Photo
+              {cow.photo_url ? 'Change Photo' : 'Add Photo'}
             </button>
             <button
               onClick={() => setShowHealthModal(true)}
@@ -1268,7 +1235,7 @@ export function CowDetailClient({
               <div className="flex gap-4 flex-wrap">
                 {cow.photo_url ? (
                   <div className="relative">
-                    <img src={cow.photo_url} alt="Cow photo" className="w-32 h-32 rounded-xl object-cover border border-gray-100 dark:border-gray-700" />
+                    <AuthImage src={cow.photo_url} alt="Cow photo" className="w-32 h-32 rounded-xl object-cover border border-gray-100 dark:border-gray-700" />
                     <span className="absolute top-1 left-1 text-xs bg-black/50 text-white px-1.5 rounded">Main</span>
                   </div>
                 ) : (
@@ -1277,7 +1244,7 @@ export function CowDetailClient({
                   </div>
                 )}
                 <button
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => setShowPhotoDialog(true)}
                   className="w-32 h-32 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 hover:border-amber-400 flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-amber-500 transition-colors"
                 >
                   <Upload className="w-6 h-6" />
@@ -1374,6 +1341,17 @@ export function CowDetailClient({
           cowId={cowId}
           cowName={cowDisplayName}
           onClose={() => setShowMilkModal(false)}
+        />
+      )}
+      {showEditModal && <EditCowModal cow={cow as any} onClose={() => setShowEditModal(false)} />}
+      {showPhotoDialog && (
+        <PhotoDialog
+          entityType="cow"
+          entityId={cowId}
+          title={`${cowDisplayName} – photos`}
+          currentUrl={cow.photo_url}
+          onChanged={() => { qc.invalidateQueries({ queryKey: ['cow', cowId] }); qc.invalidateQueries({ queryKey: ['cows'] }); }}
+          onClose={() => setShowPhotoDialog(false)}
         />
       )}
       {showObsModal && (

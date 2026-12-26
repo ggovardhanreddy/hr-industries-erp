@@ -34,6 +34,7 @@ import facilitiesRoutes from './routes/facilities';
 import searchRoutes from './routes/search';
 import breedingRoutes from './routes/breeding';
 import backupRoutes from './routes/backup';
+import mediaRoutes from './routes/media';
 
 const app = new Hono<Env>();
 
@@ -127,6 +128,7 @@ app.route('/api/v1/facilities', facilitiesRoutes);
 app.route('/api/v1/search', searchRoutes);
 app.route('/api/v1/breeding', breedingRoutes);
 app.route('/api/v1/backups', backupRoutes);
+app.route('/api/v1/media', mediaRoutes);
 
 export default {
   fetch: app.fetch,

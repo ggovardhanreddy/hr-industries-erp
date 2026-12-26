@@ -19,7 +19,7 @@ ALTER_RE = re.compile(r"^[ \t]*ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?:IF\s+NO
                       re.IGNORECASE | re.MULTILINE | re.DOTALL)
 TOLERATED = ("duplicate column", "already exists", "unique constraint")
 KEY_TABLES = ["purchase_orders", "goods_receipts", "milk_sales", "backup_log",
-              "daily_farm_closing", "cow_journal", "milk_withholding"]
+              "daily_farm_closing", "cow_journal", "milk_withholding", "entity_photos"]
 
 errors, warnings = [], []
 

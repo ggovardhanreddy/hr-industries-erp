@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { type Env, generateId, now, today } from '../lib/db';
 import { authMiddleware } from '../middleware/auth';
+import { can } from '../lib/permissions';
 
 const dairy = new Hono<Env>();
 dairy.use('*', authMiddleware);
@@ -21,7 +22,10 @@ const CowSchema = z.object({
   section: z.string().optional(),
   lactation_no: z.number().int().nonnegative().optional(),
   status: z.enum(['active', 'dry', 'pregnant', 'sold', 'dead']).optional(),
-  photo_url: z.string().url().optional(),
+  photo_url: z.string().nullable().optional(), // set by /api/v1/media (relative path), not free text
+  gender: z.enum(['male', 'female']).optional(),
+  health_status: z.string().optional(),
+  breeding_status: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -96,6 +100,7 @@ dairy.get('/cows', async (c) => {
 dairy.post('/cows', async (c) => {
   try {
     const user = c.get('user');
+    if (!can(user.role, 'create', 'cow')) return c.json({ success: false, error: 'You do not have permission to add cows' }, 403);
     const db = c.env.DB;
     const body = await c.req.json();
     const parsed = CowSchema.safeParse(body);
@@ -230,43 +235,75 @@ dairy.get('/cows/:id', async (c) => {
 dairy.patch('/cows/:id', async (c) => {
   try {
     const user = c.get('user');
+    if (!can(user.role, 'edit', 'cow')) return c.json({ success: false, error: 'You do not have permission to edit cows' }, 403);
     const db = c.env.DB;
     const id = c.req.param('id');
-    const body = await c.req.json();
+    let body: unknown;
+    try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Invalid JSON body' }, 400); }
     const parsed = CowSchema.partial().safeParse(body);
-    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+    if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 422);
 
-    const d = parsed.data;
+    const before = await db.prepare(`SELECT * FROM cows WHERE id = ? AND company_id = ? AND deleted_at IS NULL`).bind(id, user.company_id).first<Record<string, unknown>>();
+    if (!before) return c.json({ success: false, error: 'Cow not found' }, 404);
+
+    const d = parsed.data as Record<string, unknown>;
     const ts = now();
     const fields: string[] = [];
     const vals: unknown[] = [];
-
+    const changed: Record<string, { from: unknown; to: unknown }> = {};
     for (const [k, v] of Object.entries(d)) {
-      if (v !== undefined) {
-        fields.push(`${k} = ?`);
-        vals.push(v);
-      }
+      if (v === undefined) continue;
+      if (before[k] === v) continue; // unchanged
+      fields.push(`${k} = ?`);
+      vals.push(v);
+      changed[k] = { from: before[k] ?? null, to: v };
     }
-    if (fields.length === 0) return c.json({ success: false, error: 'No fields to update' }, 400);
+    if (fields.length === 0) return c.json({ success: true, data: before, message: 'No changes' });
 
     fields.push('updated_at = ?');
     vals.push(ts, id, user.company_id);
 
-    await db
-      .prepare(`UPDATE cows SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`)
-      .bind(...vals)
-      .run();
-
-    const row = await db.prepare(`SELECT * FROM cows WHERE id = ?`).bind(id).first();
+    const stmts = [
+      db.prepare(`UPDATE cows SET ${fields.join(', ')} WHERE id = ? AND company_id = ?`).bind(...vals),
+      db.prepare(`INSERT INTO audit_logs (id, company_id, user_id, table_name, record_id, action, old_data, new_data, created_at) VALUES (?,?,?,?,?,?,?,?,?)`)
+        .bind(generateId(), user.company_id, user.id, 'cows', id, 'UPDATE',
+          JSON.stringify(Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.from]))),
+          JSON.stringify(Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.to]))), ts),
+    ];
+    // Ear-tag change keeps its history: retire the old tag, record the new one.
+    if (changed.ear_tag && d.ear_tag) {
+      stmts.push(db.prepare(`UPDATE ear_tag_history SET retired_date = ? WHERE company_id = ? AND entity_type = 'cow' AND entity_id = ? AND retired_date IS NULL`).bind(today(), user.company_id, id));
+      stmts.push(db.prepare(`INSERT INTO ear_tag_history (id, company_id, entity_type, entity_id, ear_tag, assigned_date, reason) VALUES (?,?,?,?,?,?,?)`).bind(generateId(), user.company_id, 'cow', id, d.ear_tag as string, today(), 'tag_replaced'));
+    }
+    try {
+      await db.batch(stmts);
+    } catch (e) {
+      if (String((e as Error).message).includes('UNIQUE')) return c.json({ success: false, error: 'Another cow already uses this cow ID' }, 409);
+      throw e;
+    }
+    const row = await db.prepare(`SELECT * FROM cows WHERE id = ? AND company_id = ?`).bind(id, user.company_id).first();
     return c.json({ success: true, data: row });
   } catch (err) {
+    console.error('PATCH /dairy/cows/:id error:', err);
     return c.json({ success: false, error: 'Failed to update cow' }, 500);
+  }
+});
+
+/** GET /cows/:id/history — field-level change history from the audit log */
+dairy.get('/cows/:id/history', async (c) => {
+  try {
+    const user = c.get('user');
+    const rows = await c.env.DB.prepare(`SELECT id, action, old_data, new_data, created_at, user_id FROM audit_logs WHERE company_id = ? AND table_name = 'cows' AND record_id = ? ORDER BY created_at DESC LIMIT 100`).bind(user.company_id, c.req.param('id')).all<Record<string, unknown>>();
+    return c.json({ success: true, data: rows.results });
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to fetch history' }, 500);
   }
 });
 
 dairy.delete('/cows/:id', async (c) => {
   try {
     const user = c.get('user');
+    if (!can(user.role, 'archive', 'cow')) return c.json({ success: false, error: 'You do not have permission to archive cows' }, 403);
     const db = c.env.DB;
     const id = c.req.param('id');
     const ts = now();

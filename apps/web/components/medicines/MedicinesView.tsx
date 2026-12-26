@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { Pill, PlusCircle, AlertTriangle, Calendar, Package, Stethoscope } from 'lucide-react';
+import { Pill, PlusCircle, AlertTriangle, Calendar, Package, Stethoscope, Pencil, Archive } from 'lucide-react';
 import { AddMedicineModal } from './AddMedicineModal';
 import { AddMedicineStockModal } from './AddMedicineStockModal';
 import { RecordAdministrationModal } from './RecordAdministrationModal';
+import { AuthImage } from '@/components/shared/AuthImage';
 
 const fmt = (n: number) => new Intl.NumberFormat('en-IN').format(n);
 
@@ -43,6 +44,20 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
   const [showAddMed, setShowAddMed] = useState(false);
   const [stockModal, setStockModal] = useState<{ id: string; name: string } | null>(null);
   const [adminModal, setAdminModal] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
+  const [actionError, setActionError] = useState('');
+
+  const archiveItem = async (item: any) => {
+    if (!window.confirm(`Archive ${item.name}? It will be hidden from lists; stock history is kept.`)) return;
+    setActionError('');
+    try {
+      await api.delete(`/api/v1/medicines/items/${item.id}`);
+      qc.invalidateQueries({ queryKey: ['medicines-items'] });
+      qc.invalidateQueries({ queryKey: ['medicines-summary'] });
+    } catch (err: any) {
+      setActionError(err.message || 'Could not archive medicine');
+    }
+  };
 
   const { data: summary } = useQuery({
     queryKey: ['medicines-summary'],
@@ -170,6 +185,8 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
                 <button onClick={() => setShowAddMed(true)} className="text-sm text-[#176B4A] hover:underline">Add first medicine</button>
               </div>
             ) : (
+              <>
+              {actionError && <p className="m-4 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{actionError}</p>}
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left border-b border-gray-100 dark:border-gray-800">
@@ -187,8 +204,14 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
                     return (
                       <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
-                          {item.generic_name && <p className="text-xs text-gray-400">{item.generic_name}</p>}
+                          <div className="flex items-center gap-3">
+                            <AuthImage src={item.photo_url} alt={item.name} className="w-9 h-9 rounded-md object-cover flex-shrink-0"
+                              fallback={<div className="w-9 h-9 rounded-md bg-gray-100 dark:bg-gray-800 flex items-center justify-center"><Pill className="w-4 h-4 text-gray-400" /></div>} />
+                            <div>
+                              <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
+                              {item.generic_name && <p className="text-xs text-gray-400">{item.generic_name}</p>}
+                            </div>
+                          </div>
                         </td>
                         <td className="px-4 py-3">{categoryBadge(item.category)}</td>
                         <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{item.unit}</td>
@@ -205,12 +228,19 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
                             <Package className="w-3 h-3" />
                             Add Stock
                           </button>
+                          <button onClick={() => setEditItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 rounded-md">
+                            <Pencil className="w-3 h-3" /> Edit
+                          </button>
+                          <button onClick={() => archiveItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 rounded-md">
+                            <Archive className="w-3 h-3" /> Archive
+                          </button>
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+              </>
             )}
           </div>
         )}
@@ -324,6 +354,9 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
       {/* Modals */}
       {showAddMed && (
         <AddMedicineModal onClose={() => { setShowAddMed(false); qc.invalidateQueries({ queryKey: ['medicines-items'] }); qc.invalidateQueries({ queryKey: ['medicines-summary'] }); }} />
+      )}
+      {editItem && (
+        <AddMedicineModal item={editItem} onClose={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ['medicines-items'] }); qc.invalidateQueries({ queryKey: ['medicines-summary'] }); }} />
       )}
       {stockModal && (
         <AddMedicineStockModal

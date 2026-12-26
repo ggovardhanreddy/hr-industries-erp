@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, PlusCircle, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
+import { uploadPhoto, validatePhoto } from '@/lib/api/upload';
 
 interface AddCowModalProps {
   onClose: () => void;
@@ -44,9 +45,10 @@ export function AddCowModal({ onClose }: AddCowModalProps) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<CowFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (data: CowFormData) => {
+    mutationFn: async (data: CowFormData) => {
       const payload: Record<string, unknown> = {
         cow_id: data.cow_id,
         status: data.status,
@@ -61,12 +63,25 @@ export function AddCowModal({ onClose }: AddCowModalProps) {
       if (data.section) payload.section = data.section;
       if (data.lactation_no) payload.lactation_no = parseInt(data.lactation_no, 10);
       if (data.notes) payload.notes = data.notes;
-      return api.post<any>('/api/v1/dairy/cows', payload);
+      const res = await api.post<any>('/api/v1/dairy/cows', payload);
+      let photoError: string | null = null;
+      const newId = res?.data?.id ?? res?.id;
+      if (photo && newId) {
+        try { await uploadPhoto('cow', newId, photo); }
+        catch (e: any) { photoError = e?.message || 'Photo upload failed'; }
+      }
+      return { res, photoError };
     },
-    onSuccess: () => {
+    onSuccess: ({ photoError }) => {
       queryClient.invalidateQueries({ queryKey: ['recent-cows'] });
       queryClient.invalidateQueries({ queryKey: ['dairy-stats'] });
       queryClient.invalidateQueries({ queryKey: ['cows'] });
+      if (photoError) {
+        // The cow exists; keep the dialog open so the problem is visible instead of silent.
+        setError(`Cow saved, but the photo failed: ${photoError}. Add it from the cow's page.`);
+        setPhoto(null);
+        return;
+      }
       onClose();
     },
     onError: (err: Error) => {
@@ -297,6 +312,24 @@ export function AddCowModal({ onClose }: AddCowModalProps) {
                 rows={3}
                 className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-none"
               />
+            </div>
+
+            {/* Photo */}
+            <div>
+              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Photo (optional)</label>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  if (!f) { setPhoto(null); return; }
+                  const problem = validatePhoto(f);
+                  if (problem) { setError(problem); e.target.value = ''; setPhoto(null); return; }
+                  setError(null); setPhoto(f);
+                }}
+                className="text-sm"
+              />
+              <p className="text-[11px] text-gray-400 mt-1">JPEG, PNG or WebP, up to 5 MB. Stored privately.</p>
             </div>
 
             {/* Error */}
