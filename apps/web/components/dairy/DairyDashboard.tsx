@@ -1,5 +1,6 @@
 'use client';
 
+import { shedLabel } from '@/lib/sheds';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
@@ -262,7 +263,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
                           {cowDisplayName}
                         </p>
                         <p className="text-xs text-gray-400 truncate">
-                          {cow.breed} · {cow.shed} · Lactation {cow.lactation_no}
+                          {cow.breed} · {shedLabel(cow.shed)} · Lactation {cow.lactation_no}
                         </p>
                       </div>
                     </Link>

@@ -38,7 +38,7 @@ test('health endpoint and unknown API path', async () => {
 
 let cow;
 test('cow create, read, edit (gender/health/ear tag), 404, 422', async () => {
-  const c = await call('POST', '/api/v1/dairy/cows', { cow_id: 'C-001', name: 'Lakshmi', ear_tag: 'T1', breed: 'HF' });
+  const c = await call('POST', '/api/v1/dairy/cows', { cow_id: 'C-001', name: 'Lakshmi', ear_tag: 'T1', breed: 'HF', shed: 'HR' });
   assert.equal(c.status, 201, JSON.stringify(c.json));
   cow = c.json.data;
   assert.ok(cow.id);

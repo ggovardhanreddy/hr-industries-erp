@@ -37,7 +37,7 @@ export function CashBalanceWidget({ companyId }: CashBalanceWidgetProps) {
             Bank &amp; Cash
           </h3>
         </div>
-        <Link href="/bank" className="text-xs text-brand-navy-600 hover:underline">
+        <Link href="/bills" className="text-xs text-brand-navy-600 hover:underline">
           Manage
         </Link>
       </div>
@@ -94,7 +94,7 @@ export function CashBalanceWidget({ companyId }: CashBalanceWidgetProps) {
         ) : (
           <div className="text-center py-2">
             <p className="text-xs text-gray-400">No accounts configured</p>
-            <Link href="/bank" className="text-xs text-brand-navy-600 hover:underline mt-1 inline-block">
+            <Link href="/bills" className="text-xs text-brand-navy-600 hover:underline mt-1 inline-block">
               Add bank account
             </Link>
           </div>

@@ -7,7 +7,7 @@ import { api } from '@/lib/api/client';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-[#176B4A] outline-none';
 
-const STR = ['cow_id', 'name', 'ear_tag', 'breed', 'birth_date', 'purchase_date', 'shed', 'section', 'notes'] as const;
+const STR = ['cow_id', 'name', 'ear_tag', 'breed', 'birth_date', 'purchase_date', 'section', 'notes'] as const;
 const NUM = ['purchase_price', 'lactation_no'] as const;
 
 export function EditCowModal({ cow, onClose }: { cow: Record<string, any>; onClose: () => void }) {
@@ -69,7 +69,7 @@ export function EditCowModal({ cow, onClose }: { cow: Record<string, any>; onClo
             <L t="Purchase date"><input type="date" className={inputCls} value={f.purchase_date} onChange={set('purchase_date')} /></L>
             <L t="Purchase price (₹)"><input type="number" min="0" step="0.01" className={inputCls} value={f.purchase_price} onChange={set('purchase_price')} /></L>
             <L t="Lactation no."><input type="number" min="0" className={inputCls} value={f.lactation_no} onChange={set('lactation_no')} /></L>
-            <L t="Shed"><input className={inputCls} value={f.shed} onChange={set('shed')} /></L>
+            <L t="Shed"><p className={inputCls + ' bg-gray-50 text-gray-500'}>Use “Transfer shed” in the register to change shed</p></L>
             <L t="Section"><input className={inputCls} value={f.section} onChange={set('section')} /></L>
           </div>
           <L t="Notes"><textarea rows={3} className={inputCls + ' resize-none'} value={f.notes} onChange={set('notes')} /></L>

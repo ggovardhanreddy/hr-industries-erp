@@ -119,7 +119,7 @@ test('TEST 4: each of the three administrators can add and edit records', async 
     const l = await a.login(name, pw); assert.equal(l.status, 200, name);
     assert.equal(l.json.data.admin.username, name);
     const me = await a.call('GET', '/api/v1/auth/me'); assert.equal(me.json.data.admin.username, name);
-    const cr = await a.call('POST', '/api/v1/dairy/cows', { cow_id: `C-${name}`, name: `Cow of ${name}`, ear_tag: `T-${name}`, breed: 'HF' });
+    const cr = await a.call('POST', '/api/v1/dairy/cows', { cow_id: `C-${name}`, name: `Cow of ${name}`, ear_tag: `T-${name}`, breed: 'HF', shed: 'LR' });
     assert.equal(cr.status, 201, `${name}: ${JSON.stringify(cr.json)}`);
     const ed = await a.call('PATCH', `/api/v1/dairy/cows/${cr.json.data.id}`, { name: `Edited by ${name}` });
     assert.equal(ed.status, 200, name);
@@ -158,7 +158,7 @@ test('lockout after repeated failures; correct password refused while locked; pe
 
 test('TEST 5/6/7 cow lifecycle: archive keeps history, hidden from active list, visible in archive, restore', async () => {
   const a = mk(); await a.login('Hemanth', TEST_ADMINS.Hemanth);
-  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'ARC-1', name: 'Archie', ear_tag: 'AT1', status: 'pregnant' })).json.data;
+  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'ARC-1', name: 'Archie', ear_tag: 'AT1', status: 'pregnant', shed: 'HR' })).json.data;
   const milk = await a.call('POST', `/api/v1/dairy/cows/${cow.id}/milk`, { collection_date: '2026-01-01', morning_qty: 5, evening_qty: 4 });
   assert.ok([200, 201].includes(milk.status), JSON.stringify(milk.json));
 
@@ -190,7 +190,7 @@ test('TEST 5/6/7 cow lifecycle: archive keeps history, hidden from active list, 
 
 test('permanent delete only when there are no links, and only with the second confirmation', async () => {
   const a = mk(); await a.login('Lohitha', TEST_ADMINS.Lohitha);
-  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'DEL-1', name: 'Gone', ear_tag: 'DT1' })).json.data;
+  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'DEL-1', name: 'Gone', ear_tag: 'DT1', shed: 'HR' })).json.data;
   const none = await a.call('DELETE', `/api/v1/dairy/cows/${cow.id}?permanent=true`);
   assert.equal(none.status, 422); assert.equal(none.json.code, 'confirmation_required');
   const wrong = await a.call('DELETE', `/api/v1/dairy/cows/${cow.id}?permanent=true`, undefined, { 'x-confirm-delete': 'WRONG' });
@@ -250,7 +250,7 @@ test('must_change_password blocks mutations until changed', async () => {
 
 test('audit log: records admin, action, module, record, old/new values, no secrets; admin-only; append-only', async () => {
   const a = mk(); a.state.ip = '10.7.7.7'; await a.login('Govardhan', TEST_ADMINS.Govardhan);
-  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'AUD-1', name: 'Audited', ear_tag: 'AU1' })).json.data;
+  const cow = (await a.call('POST', '/api/v1/dairy/cows', { cow_id: 'AUD-1', name: 'Audited', ear_tag: 'AU1', shed: 'HR' })).json.data;
   await a.call('PATCH', `/api/v1/dairy/cows/${cow.id}`, { name: 'Audited 2' });
   const log = await a.call('GET', '/api/v1/auth/audit-log?module=dairy&limit=20');
   assert.equal(log.status, 200); assert.equal(log.json.timezone, 'Asia/Kolkata');
@@ -336,7 +336,7 @@ test('REGRESSION: a user-less partner row in another company must not decide whi
   assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'public sees the real company data');
   await c.login('Hemanth', TEST_ADMINS.Hemanth);
   assert.equal((await c.call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'admin sees it too');
-  const made = await c.call('POST', '/api/v1/dairy/cows', { cow_id: 'C2', name: 'New' });
+  const made = await c.call('POST', '/api/v1/dairy/cows', { cow_id: 'C2', name: 'New', shed: 'HR' });
   assert.equal(made.status, 201);
   assert.equal(d.raw.prepare(`SELECT company_id c FROM cows WHERE cow_id='C2'`).get().c, 'comp-hrind-001', 'written to the right company');
 });
