@@ -22,10 +22,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install dependencies
         run: npm ci
+
+      - name: API tests (real routes on SQLite; gate the deploy)
+        run: |
+          npm install --no-save typescript@5
+          npm test
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

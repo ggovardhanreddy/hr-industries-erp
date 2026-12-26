@@ -24,8 +24,8 @@ const CowSchema = z.object({
   status: z.enum(['active', 'dry', 'pregnant', 'sold', 'dead']).optional(),
   photo_url: z.string().nullable().optional(), // set by /api/v1/media (relative path), not free text
   gender: z.enum(['male', 'female']).optional(),
-  health_status: z.string().optional(),
-  breeding_status: z.string().optional(),
+  health_status: z.enum(['healthy', 'sick', 'under_treatment', 'recovering', 'critical']).optional(),
+  breeding_status: z.enum(['open', 'inseminated', 'pregnant', 'calved', 'dry']).optional(),
   notes: z.string().optional(),
 });
 

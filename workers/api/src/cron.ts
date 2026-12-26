@@ -22,7 +22,7 @@ export async function handleCron(_event: ScheduledEvent, env: Env['Bindings'], _
 async function generateTodaysDoseReminders(db: D1Database, todayStr: string, currentTime: string): Promise<void> {
   try {
     const doses = await db.prepare(
-      `SELECT dl.id, dl.scheduled_date, dl.scheduled_time, dl.dose_amount, dl.dose_unit, dl.company_id, ms.entity_type, ms.entity_id, mi.name AS medicine_name
+      `SELECT dl.id, dl.scheduled_date, dl.scheduled_time, ms.dose_amount, ms.dose_unit, dl.company_id, ms.entity_type, ms.entity_id, mi.name AS medicine_name
        FROM medicine_dose_log dl
        JOIN medicine_schedules ms ON ms.id = dl.schedule_id
        JOIN medicine_items mi ON mi.id = dl.medicine_id

@@ -1,0 +1,66 @@
+// A real SQLite-backed D1 shim and an in-memory R2 shim, plus migration loader.
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const norm = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+
+export function makeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  const stmt = (sql, args = []) => ({
+    bind: (...a) => stmt(sql, a),
+    first: async (col) => { const r = db.prepare(sql).get(...args.map(norm)); return r ? (col ? r[col] : { ...r }) : null; },
+    all: async () => ({ results: db.prepare(sql).all(...args.map(norm)).map((r) => ({ ...r })), success: true, meta: {} }),
+    run: async () => { const r = db.prepare(sql).run(...args.map(norm)); return { success: true, meta: { changes: r.changes, last_row_id: r.lastInsertRowid } }; },
+    _sql: sql, _args: args,
+  });
+  return {
+    raw: db,
+    prepare: (sql) => stmt(sql),
+    exec: async (sql) => db.exec(sql),
+    batch: async (stmts) => {
+      db.exec('BEGIN');
+      try {
+        const out = [];
+        for (const s of stmts) {
+          const st = db.prepare(s._sql); const a = s._args.map(norm);
+          if (/^\s*(SELECT|WITH)/i.test(s._sql)) out.push({ success: true, results: st.all(...a).map((r) => ({ ...r })), meta: {} });
+          else { const r = st.run(...a); out.push({ success: true, results: [], meta: { changes: r.changes } }); }
+        }
+        db.exec('COMMIT');
+        return out;
+      } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+  };
+}
+
+export function makeR2() {
+  const store = new Map();
+  return {
+    store,
+    put: async (key, body, opts = {}) => {
+      const buf = body instanceof ArrayBuffer ? body : body.arrayBuffer ? await body.arrayBuffer() : body;
+      store.set(key, { buf, httpMetadata: opts.httpMetadata ?? {}, customMetadata: opts.customMetadata ?? {} });
+    },
+    get: async (key) => { const o = store.get(key); return o ? { body: new Response(o.buf).body, httpMetadata: o.httpMetadata, size: o.buf.byteLength, arrayBuffer: async () => o.buf } : null; },
+    head: async (key) => { const o = store.get(key); return o ? { size: o.buf.byteLength, httpMetadata: o.httpMetadata } : null; },
+    delete: async (key) => { store.delete(key); },
+  };
+}
+
+/** Apply db/migrations/*.sql in order; D1 lacks ADD COLUMN IF NOT EXISTS, so mirror scripts/d1-migrate.py. */
+export function migrate(d1, dir = path.resolve('../../db/migrations')) {
+  const warnings = [];
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+    let sql = fs.readFileSync(path.join(dir, f), 'utf8');
+    const alters = sql.match(/^\s*ALTER TABLE\s+\w+\s+ADD COLUMN IF NOT EXISTS[^;]*;/gim) ?? [];
+    for (const a of alters) sql = sql.replace(a, '');
+    try { d1.raw.exec(sql); } catch (e) { warnings.push(`${f}: ${e.message}`); }
+    for (const a of alters) {
+      try { d1.raw.exec(a.replace(/IF NOT EXISTS\s+/i, '')); }
+      catch (e) { if (!/duplicate column/i.test(e.message)) warnings.push(`${f}: ${e.message}`); }
+    }
+  }
+  return warnings;
+}
