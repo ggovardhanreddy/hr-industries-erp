@@ -3,6 +3,8 @@ import { Navbar } from '@/components/marketing/Navbar';
 import { Footer } from '@/components/marketing/Footer';
 import { Hero, Introduction, FounderProfile, Heritage, Divisions, VisionMission, CoreValues, FounderMessage, Closing } from '@/components/about/Sections';
 import { BusinessModules } from '@/components/about/BusinessModules';
+import { CinematicHero } from '@/components/visual/CinematicHero';
+import { BusinessShowcase } from '@/components/visual/BusinessShowcase';
 import { Timeline } from '@/components/about/Timeline';
 
 export const metadata: Metadata = {
@@ -21,8 +23,10 @@ export default function AboutPage() {
     <>
       <Navbar />
       <main>
-        <Hero />
+        <CinematicHero />
+        <BusinessShowcase />
         <BusinessModules />
+        <Hero />
         <Introduction />
         <FounderProfile />
         <Heritage />

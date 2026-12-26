@@ -30,7 +30,7 @@ export function Navbar() {
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled || isOpen
-          ? 'bg-[#142B45]/95 backdrop-blur-md shadow-lg'
+          ? 'bg-[#142B45]/80 backdrop-blur-xl backdrop-saturate-150 border-b border-white/10 shadow-[0_8px_30px_rgba(8,20,34,.35)]'
           : 'bg-transparent'
       }`}
     >
