@@ -27,6 +27,7 @@ export const PRIVATE_GET_PREFIXES = [
   '/api/v1/dashboard',
   '/api/v1/auth/audit-log',
   '/api/v1/records',
+  '/api/v1/purchasing',
 ];
 // Routes that must be reachable without a session.
 const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);
@@ -152,4 +153,33 @@ export async function auditMutations(c: Context<Env>, next: Next) {
     admin, action: method, module, record_id: id, method, path: c.req.path, http_status: status,
     success: status < 400, ip: clientIp(c.req.raw), old_data: oldData, new_data: body,
   });
+}
+
+// ── Public read-only responses never carry commercial or financial values ────────────────
+// Public visitors may see stock, animals and production, but not what things cost, who supplied them,
+// or what was earned. These keys are removed from every JSON body served without an admin session.
+const PUBLIC_HIDDEN_KEYS = new Set([
+  'unit_cost', 'total_cost', 'cost', 'bill_id', 'supplier_id', 'supplier_name', 'purchase_price', 'seller_id',
+  'rate_per_unit', 'total_amount', 'amount_received', 'total_revenue', 'total_value', 'unit_price',
+  'price', 'price_per_unit', 'purchase_cost', 'sale_price', 'selling_price', 'balance_due', 'paid_amount',
+  'salary', 'base_salary', 'daily_wage', 'phone', 'email', 'address', 'aadhaar', 'pan',
+]);
+function scrub(v: unknown, money = true): unknown {
+  if (Array.isArray(v)) return v.map(x => scrub(x, money));
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (!PUBLIC_HIDDEN_KEYS.has(k) && !(money && k === 'total_received')) out[k] = scrub(val, money);
+    return out;
+  }
+  return v;
+}
+export async function scrubPublicResponses(c: Context<Env>, next: Next) {
+  await next();
+  if (c.get('admin')) return;
+  if (c.req.method !== 'GET' || !c.res.ok) return;
+  if (!(c.res.headers.get('content-type') ?? '').includes('application/json')) return;
+  const json = await c.res.clone().json().catch(() => undefined);
+  if (json === undefined) return;
+  const headers = new Headers(c.res.headers); headers.delete('content-length');
+  c.res = new Response(JSON.stringify(scrub(json, !/^\/api\/v1\/(medicines|feed)\b/.test(c.req.path))), { status: c.res.status, headers });
 }
