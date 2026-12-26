@@ -99,20 +99,26 @@ Columns: Feature | Current implementation (evidence) | Test and result | Status 
 | Archive calf | `records.ts` | `records.test` | WORKING | – | – | – |
 
 ### Medicine Inventory
-| Feature | Implementation | Test | Status | Missing | Pri | Recommendation |
-|---|---|---|---|---|---|---|
-| Create item, duplicate name+strength blocked | `medicines.ts` | probe | WORKING | – | – | – |
-| Master fields (brand, dosage form, strength, route, withdrawal, target) | migration 0011, schema in `medicines.ts` | create tested with brand and dosage form | WORKING (API) | Precautions, instructions columns | Medium | Add columns |
-| Batches add stock | `POST /batches` | probe, `fk-regressions` | WORKING | Past expiry accepted | High | Reject expired, warn near-expiry |
-| Prescription creation does not deduct | `POST /prescriptions` | `fk-regressions` | WORKING (after fix) | – | – | – |
-| Confirmed administration deducts once | `POST /administrations` | `fk-regressions` | WORKING (after fix) | No idempotency; no FEFO; batch optional | Critical | Auto-pick earliest-expiry batch; idempotency key |
-| Stock ledger, opening, wastage, expired/quarantine, adjustments | none | probe 404 | MISSING | Whole ledger | Critical | `medicine_ledger` table; derive totals |
-| Totals received/used/available/purchase requirement | none in API | probe | MISSING | – | High | Computed in list and detail |
-| Photo upload and thumbnail | `AddMedicineModal.tsx`, `MedicinesView.tsx`, `media.ts` | code review only | UNVERIFIED | Camera capture, remove-with-confirm, larger preview | Medium | See the planned medicine work |
-| Details popup (read-only) | none | – | MISSING | – | High | Planned |
-| Filters (category, dosage form, status, expiry), sort | partial in `MedicinesView.tsx` | – | PARTIAL / UNVERIFIED | – | Medium | Planned |
-| Label scanner (OCR) | none | – | MISSING | – | Medium | Planned, free OCR first |
-| Web/mobile sync | mobile has no medicine screen; mobile Inventory now reads the same table | `inventory-sync.test` | PARTIAL | Mobile medicine UI | High | Build Flutter medicine module |
+Updated after the medicine work (migrations 0018 and 0019). "API-tested" means exercised by `medicine-ledger`, `scan-assist` or `label-parser` tests that were actually run (103/103 pass). **No browser or `next build` run was possible, so every web screen below is type-checked only.**
+
+| Feature | Implementation | Test | Status | Remaining | Pri |
+|---|---|---|---|---|---|
+| Create item, duplicate name+strength blocked | `medicines.ts` | probe | WORKING (API-tested) | – | – |
+| Master fields incl. precautions and instructions | migrations 0011, 0018 | `medicine-ledger` | WORKING (API-tested) | `bottle` stock unit not offered: the DB CHECK on `unit` forbids it and changing it needs a table rebuild | Low |
+| Batches; expired batch refused | `POST /batches` | `medicine-ledger` | WORKING (API-tested) | – | – |
+| Prescription creation does not deduct | `POST /prescriptions` | `fk-regressions` | WORKING (API-tested) | – | – |
+| Confirmed administration deducts once, FEFO, idempotency key, rejects insufficient usable stock | `POST /administrations` | `medicine-ledger` | WORKING (API-tested) | Web form does not yet send an idempotency key | Medium |
+| Ledger, wastage, expired write-off, authorised adjustments | `/items/:id/ledger`, `/adjust`, `medicine_adjustments` | `medicine-ledger` | WORKING (API-tested) | Quarantine and reserved quantities are always 0 (no such workflow exists) | Medium |
+| Totals received / used / available / purchase requirement | `/items`, `/items/:id/summary` | `medicine-ledger` | WORKING (API-tested) | – | – |
+| Table with Photo, Brand, Dosage Form, Available Stock, Reorder Level, actions | `MedicinesView.tsx` | `tsc` only | PARTIAL (not browser-tested) | Visual check | High |
+| Summary cards, search, filters, sorting | `MedicinesView.tsx` | `tsc` only | PARTIAL (not browser-tested) | Filtering is client-side over the full list | Medium |
+| Read-only details popup with batches, ledger, prescriptions, administrations, full image | `MedicineDetailsDialog.tsx` | `tsc` only | PARTIAL (not browser-tested) | Prescriptions are filtered client-side | Medium |
+| Add/Edit form sections A to D, dropdowns, camera, preview, replace, remove with confirm | `AddMedicineModal.tsx` | `tsc` only | PARTIAL (not browser-tested) | Photo removal path relies on the media route archiving the primary photo (not exercised here) | High |
+| Adjust stock dialog | `AdjustStockModal.tsx` | API tested; UI `tsc` only | PARTIAL | – | Medium |
+| Label parser (name, strength, form, batch, expiry, manufacturer, per-field source and confidence) | `apps/web/lib/medicine-label.ts` | `label-parser` | WORKING (unit-tested on synthetic label text; **not on real photos**) | Accuracy on real labels is unknown | High |
+| OCR in browser (Tesseract.js loaded from jsDelivr at run time) and editable review screen | `LabelScanner.tsx` | `tsc` only | UNVERIFIED | Never run: library load, accuracy and mobile camera behaviour all untested | High |
+| Optional AI assist (text only, never the photo), enable switch, daily limit, usage log | `/scan-assist`, `/ai/*`, migration 0019 | `scan-assist` with a **mock** binding | PARTIAL | Not tested against real Workers AI. Model availability and free-tier eligibility not verified. No `[ai]` binding is in `wrangler.toml`, so it is off until you add one | Medium |
+| Web/mobile sync | mobile has no medicine screen | `inventory-sync` | PARTIAL | Flutter medicine module | High |
 
 ### Feed
 | Feature | Implementation | Test | Status | Missing | Pri | Recommendation |

@@ -222,6 +222,65 @@ const AdjustSchema = z.object({
 });
 
 /** POST /items/:id/adjust — wastage / expired write-off (quantity is a positive amount to remove) or an authorised +/- adjustment. */
+// ── AI label assist (optional; OCR itself runs in the browser) ───────────────
+const AI_FEATURE = 'medicine_label';
+const aiLimits = async (db: D1Database, companyId: string) => {
+  const st = await db.prepare(`SELECT ai_enabled, daily_limit FROM ai_settings WHERE company_id = ?`).bind(companyId).first<{ ai_enabled: number; daily_limit: number }>();
+  const used = await db.prepare(`SELECT COUNT(*) n FROM ai_usage_log WHERE company_id = ? AND feature = ? AND status = 'ok' AND date(created_at) = date('now')`).bind(companyId, AI_FEATURE).first<{ n: number }>();
+  const month = await db.prepare(`SELECT COUNT(*) n FROM ai_usage_log WHERE company_id = ? AND feature = ? AND status = 'ok' AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')`).bind(companyId, AI_FEATURE).first<{ n: number }>();
+  return { enabled: !!st?.ai_enabled, daily_limit: st?.daily_limit ?? 20, used_today: used?.n ?? 0, used_month: month?.n ?? 0 };
+};
+
+medicines.get('/ai/status', async (c) => {
+  if (!c.get('admin')) return c.json({ success: false, error: 'Administrator sign-in required' }, 403);
+  const l = await aiLimits(c.env.DB, c.get('user').company_id);
+  return c.json({ success: true, data: { ...l, available: !!c.env.AI, model: c.env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct' } });
+});
+
+medicines.put('/ai/settings', async (c) => {
+  const p = z.object({ enabled: z.boolean(), daily_limit: z.number().int().min(0).max(1000) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!p.success) return c.json({ success: false, error: p.error.flatten() }, 400);
+  const co = c.get('user').company_id;
+  await c.env.DB.prepare(`INSERT INTO ai_settings (company_id, ai_enabled, daily_limit, updated_at) VALUES (?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET ai_enabled = excluded.ai_enabled, daily_limit = excluded.daily_limit, updated_at = excluded.updated_at`)
+    .bind(co, p.data.enabled ? 1 : 0, p.data.daily_limit, now()).run();
+  return c.json({ success: true, data: await aiLimits(c.env.DB, co) });
+});
+
+/** POST /scan-assist { ocr_text } — asks Workers AI to tidy fields from OCR text. Only text is sent, never the photo. Output is a suggestion only. */
+medicines.post('/scan-assist', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const who = c.get('admin')?.username ?? null;
+  const p = z.object({ ocr_text: z.string().min(8).max(4000) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!p.success) return c.json({ success: false, error: 'ocr_text must be 8–4000 characters' }, 400);
+  const log = (status: string, model: string | null, n: number) => db.prepare(`INSERT INTO ai_usage_log (id, company_id, feature, status, model, input_chars, admin_name, created_at) VALUES (?,?,?,?,?,?,?,?)`)
+    .bind(generateId(), user.company_id, AI_FEATURE, status, model, n, who, now()).run();
+  const l = await aiLimits(db, user.company_id);
+  if (!c.env.AI) { await log('unavailable', null, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI is not configured on this deployment. Use the OCR result and enter the rest manually.' } }); }
+  if (!l.enabled) { await log('disabled', null, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI assist is switched off.' } }); }
+  if (l.used_today >= l.daily_limit) { await log('quota', null, p.data.ocr_text.length); return c.json({ success: false, code: 'ai_quota', error: 'Daily AI limit reached. Continue with the OCR result or enter details manually.' }, 429); }
+  const model = c.env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+  try {
+    const out: any = await c.env.AI.run(model, {
+      max_tokens: 400,
+      messages: [
+        { role: 'system', content: 'You read OCR text from a veterinary medicine label. Return ONLY a JSON object with the keys name, generic_name, brand_name, strength, dosage_form, manufacturer. Use only words present in the text. Use an empty string for anything not clearly present. Never add medical advice, dosage, withdrawal periods or storage.' },
+        { role: 'user', content: p.data.ocr_text },
+      ],
+    });
+    const raw = typeof out?.response === 'string' ? out.response : '';
+    const m = /\{[\s\S]*\}/.exec(raw);
+    const parsed = z.object({ name: z.string().max(120).optional(), generic_name: z.string().max(120).optional(), brand_name: z.string().max(120).optional(), strength: z.string().max(60).optional(), dosage_form: z.string().max(40).optional(), manufacturer: z.string().max(120).optional() }).safeParse(m ? JSON.parse(m[0]) : {});
+    if (!parsed.success) { await log('error', model, p.data.ocr_text.length); return c.json({ success: true, data: { available: false, reason: 'AI returned an unreadable answer; continue with OCR.' } }); }
+    // Keep only values that literally appear in the OCR text, so nothing can be invented.
+    const hay = p.data.ocr_text.toLowerCase(); const suggestions: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed.data)) if (v && hay.includes(v.toLowerCase())) suggestions[k] = v;
+    await log('ok', model, p.data.ocr_text.length);
+    return c.json({ success: true, data: { available: true, suggestions, source: 'AI suggestion', model } });
+  } catch {
+    await log('error', model, p.data.ocr_text.length);
+    return c.json({ success: true, data: { available: false, reason: 'AI service did not respond; continue with OCR.' } });
+  }
+});
+
 medicines.post('/items/:id/adjust', async (c) => {
   const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id');
   const p = AdjustSchema.safeParse(await c.req.json().catch(() => ({})));

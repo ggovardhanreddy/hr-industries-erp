@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { Pill, PlusCircle, AlertTriangle, Calendar, Package, Stethoscope, Pencil, Archive } from 'lucide-react';
+import { Pill, PlusCircle, AlertTriangle, Calendar, Package, Stethoscope, Pencil, Archive, Search, Eye, SlidersHorizontal, X } from 'lucide-react';
+import { MedicineDetailsDialog } from './MedicineDetailsDialog';
+import { AdjustStockModal } from './AdjustStockModal';
+import { AiAssistSettings } from './LabelScanner';
+import { DOSAGE_FORMS, CATEGORIES } from '@/lib/medicine-label';
 import { AddMedicineModal } from './AddMedicineModal';
 import { AddMedicineStockModal } from './AddMedicineStockModal';
 import { RecordAdministrationModal } from './RecordAdministrationModal';
@@ -31,6 +35,22 @@ function categoryBadge(cat: string) {
   );
 }
 
+type StockStatus = 'healthy' | 'low' | 'out_of_stock' | 'expired';
+function statusOf(i: any): StockStatus {
+  const avail = Number(i.available_stock ?? i.current_stock ?? 0);
+  if (Number(i.expired_qty ?? 0) > 0 && avail <= 0) return 'expired';
+  if (avail <= 0) return 'out_of_stock';
+  if (avail <= Number(i.reorder_level ?? 0)) return 'low';
+  return 'healthy';
+}
+const STATUS_BADGE: Record<StockStatus, { label: string; cls: string }> = {
+  healthy: { label: 'In stock', cls: 'bg-green-100 text-green-800' },
+  low: { label: 'Low', cls: 'bg-orange-100 text-orange-800' },
+  out_of_stock: { label: 'Out of stock', cls: 'bg-red-100 text-red-700' },
+  expired: { label: 'Expired', cls: 'bg-red-100 text-red-700' },
+};
+const daysTo = (d?: string | null) => (d ? Math.ceil((new Date(d).getTime() - Date.now()) / 86400000) : null);
+
 type Tab = 'stock' | 'prescriptions' | 'alerts';
 
 interface Props {
@@ -46,6 +66,20 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
   const [adminModal, setAdminModal] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
   const [actionError, setActionError] = useState('');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [adjustItem, setAdjustItem] = useState<any | null>(null);
+  const [preview, setPreview] = useState<any | null>(null);
+  const [notice, setNotice] = useState('');
+  const [showAi, setShowAi] = useState(false);
+  const [q, setQ] = useState('');
+  const [fCat, setFCat] = useState('');
+  const [fForm, setFForm] = useState('');
+  const [fStatus, setFStatus] = useState('');
+  const [fExpiry, setFExpiry] = useState('');
+  const [sort, setSort] = useState('name');
+  const refresh = () => {
+    for (const k of ['medicines-items', 'medicines-summary', 'medicine-detail', 'medicine-summary-one', 'medicine-ledger', 'medicines-low-stock']) qc.invalidateQueries({ queryKey: [k] });
+  };
 
   const archiveItem = async (item: any) => {
     if (!window.confirm(`Archive ${item.name}? It will be hidden from lists; stock history is kept.`)) return;
@@ -94,6 +128,35 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
   const lowStock: any[] = Array.isArray(lowStockData) ? lowStockData : (lowStockData as any)?.data ?? [];
   const expiring: any[] = Array.isArray(expiringData) ? expiringData : (expiringData as any)?.data ?? [];
 
+  const filtered = items.filter((i: any) => {
+    const t = q.trim().toLowerCase();
+    if (t && ![i.name, i.generic_name, i.brand_name].some((v: any) => String(v ?? '').toLowerCase().includes(t))) return false;
+    if (fCat && String(i.category).toLowerCase() !== fCat) return false;
+    if (fForm && i.dosage_form !== fForm) return false;
+    if (fStatus && statusOf(i) !== fStatus) return false;
+    if (fExpiry) {
+      const d = daysTo(i.nearest_expiry);
+      if (fExpiry === 'expired' && !(Number(i.expired_qty ?? 0) > 0)) return false;
+      if (fExpiry === 'soon' && !(Number(i.expiring_batches ?? 0) > 0)) return false;
+      if (fExpiry === 'none' && d !== null) return false;
+    }
+    return true;
+  }).sort((a: any, b: any) => sort === 'stock_asc' ? Number(a.available_stock ?? 0) - Number(b.available_stock ?? 0)
+    : sort === 'stock_desc' ? Number(b.available_stock ?? 0) - Number(a.available_stock ?? 0)
+    : String(a.name).localeCompare(String(b.name)));
+  const counts = {
+    total: items.length,
+    low: items.filter((i: any) => statusOf(i) === 'low').length,
+    out: items.filter((i: any) => statusOf(i) === 'out_of_stock').length,
+    soon: items.filter((i: any) => Number(i.expiring_batches ?? 0) > 0).length,
+    expired: items.filter((i: any) => Number(i.expired_qty ?? 0) > 0).length,
+  };
+  // Stock is only added up across the same unit: mixing ml with tablets would be meaningless.
+  const byUnit: Record<string, number> = {};
+  for (const i of items) byUnit[i.unit] = (byUnit[i.unit] ?? 0) + Number(i.available_stock ?? 0);
+  const units = Object.keys(byUnit);
+  const hasFilter = !!(q || fCat || fForm || fStatus || fExpiry);
+
   const tabs = [
     { id: 'stock' as Tab, label: 'Stock' },
     { id: 'prescriptions' as Tab, label: 'Prescriptions' },
@@ -112,6 +175,7 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
           <p className="text-sm text-gray-500 dark:text-gray-400">Track medicines, prescriptions, and administration</p>
         </div>
         <div className="flex gap-2">
+          <button onClick={() => setShowAi(true)} className="px-3 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm hover:bg-gray-50">AI assist</button>
           <button
             onClick={() => setAdminModal(true)}
             className="flex items-center gap-1.5 px-3 py-2 border border-[#176B4A] text-[#176B4A] rounded-lg text-sm font-medium hover:bg-green-50 transition-colors"
@@ -130,28 +194,23 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Total Items</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{fmt(summary?.total_items ?? items.length)}</p>
-          <p className="text-xs text-gray-400 mt-1">Medicines registered</p>
-        </div>
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-amber-100 dark:border-amber-900/30 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Low Stock</p>
-          <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{fmt(summary?.low_stock_count ?? 0)}</p>
-          <p className="text-xs text-gray-400 mt-1">Below reorder level</p>
-        </div>
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-red-100 dark:border-red-900/30 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Expiring Soon</p>
-          <p className="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">{fmt(summary?.expiring_count ?? 0)}</p>
-          <p className="text-xs text-gray-400 mt-1">Within 30 days</p>
-        </div>
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-blue-100 dark:border-blue-900/30 p-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Schedules Today</p>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{fmt(summary?.today_schedules ?? 0)}</p>
-          <p className="text-xs text-gray-400 mt-1">Administrations due</p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {[
+          { k: 'Total Medicines', v: fmt(counts.total), sub: 'Registered', cls: 'border-gray-100' , txt: 'text-gray-900 dark:text-white' },
+          { k: 'Available Stock', v: units.length === 1 ? `${fmt(byUnit[units[0]])} ${units[0]}` : units.length === 0 ? '0' : 'Mixed units', sub: units.length > 1 ? units.map(u => `${fmt(byUnit[u])} ${u}`).join(' · ') : 'Usable, not expired', cls: 'border-green-100', txt: 'text-green-700' },
+          { k: 'Low Stock', v: fmt(counts.low), sub: 'At or below reorder level', cls: 'border-orange-100', txt: 'text-orange-600' },
+          { k: 'Out of Stock', v: fmt(counts.out), sub: 'Nothing usable', cls: 'border-red-100', txt: 'text-red-600' },
+          { k: 'Expiring Soon', v: fmt(counts.soon), sub: 'Batch within 30 days', cls: 'border-yellow-200', txt: 'text-yellow-700' },
+          { k: 'Expired', v: fmt(counts.expired), sub: 'Has expired stock', cls: 'border-red-200', txt: 'text-red-700' },
+        ].map(c => (
+          <div key={c.k} className={`bg-white dark:bg-gray-900 rounded-xl border ${c.cls} p-4`}>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{c.k}</p>
+            <p className={`text-xl font-bold mt-1 ${c.txt}`}>{c.v}</p>
+            <p className="text-[11px] text-gray-400 mt-1 leading-tight">{c.sub}</p>
+          </div>
+        ))}
       </div>
+      {notice && <p className="text-sm text-green-800 bg-green-50 border border-green-100 rounded-lg px-3 py-2">{notice}</p>}
 
       {/* Tabs */}
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800">
@@ -173,7 +232,32 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
 
         {/* STOCK TAB */}
         {tab === 'stock' && (
-          <div className="overflow-x-auto">
+          <div>
+            <div className="p-4 flex flex-wrap gap-2 items-center border-b border-gray-50 dark:border-gray-800">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
+                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, generic name or brand"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800" />
+              </div>
+              {[
+                [fCat, setFCat, 'All categories', CATEGORIES.map(c => [c, c.charAt(0).toUpperCase() + c.slice(1)])],
+                [fForm, setFForm, 'All dosage forms', DOSAGE_FORMS.map(c => [c, c])],
+                [fStatus, setFStatus, 'Any stock status', [['healthy', 'In stock'], ['low', 'Low'], ['out_of_stock', 'Out of stock'], ['expired', 'Expired']]],
+                [fExpiry, setFExpiry, 'Any expiry', [['soon', 'Expiring soon'], ['expired', 'Has expired stock'], ['none', 'No expiry recorded']]],
+              ].map(([val, setter, ph, opts]: any, idx) => (
+                <select key={idx} value={val} onChange={e => setter(e.target.value)} className="px-2 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
+                  <option value="">{ph}</option>
+                  {opts.map(([v, l]: string[]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              ))}
+              <select value={sort} onChange={e => setSort(e.target.value)} className="px-2 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800" aria-label="Sort">
+                <option value="name">Sort: Name A–Z</option>
+                <option value="stock_asc">Sort: Stock low → high</option>
+                <option value="stock_desc">Sort: Stock high → low</option>
+              </select>
+              {hasFilter && <button onClick={() => { setQ(''); setFCat(''); setFForm(''); setFStatus(''); setFExpiry(''); }} className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800"><X className="w-3 h-3" />Clear</button>}
+            </div>
+            <div className="overflow-x-auto">
             {itemsLoading ? (
               <div className="p-6 space-y-3">
                 {[...Array(5)].map((_, i) => <div key={i} className="animate-pulse h-10 bg-gray-100 dark:bg-gray-800 rounded" />)}
@@ -184,56 +268,54 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
                 <p className="text-sm text-gray-400 mb-2">No medicines registered yet</p>
                 <button onClick={() => setShowAddMed(true)} className="text-sm text-[#176B4A] hover:underline">Add first medicine</button>
               </div>
+            ) : filtered.length === 0 ? (
+              <p className="p-10 text-center text-sm text-gray-400">No medicines match these filters.</p>
             ) : (
               <>
               {actionError && <p className="m-4 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">{actionError}</p>}
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left border-b border-gray-100 dark:border-gray-800">
-                    <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">Name</th>
-                    <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">Category</th>
-                    <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">Unit</th>
-                    <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 text-right">Current Stock</th>
+                    {['Photo', 'Medicine Name', 'Brand', 'Category', 'Dosage Form'].map(h => <th key={h} className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">{h}</th>)}
+                    <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 text-right">Available Stock</th>
                     <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400 text-right">Reorder Level</th>
                     <th className="px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-800">
-                  {items.map((item: any) => {
-                    const isLow = item.current_stock <= item.reorder_level;
+                  {filtered.map((item: any) => {
+                    const status = statusOf(item);
+                    const badge = STATUS_BADGE[status];
+                    const avail = Number(item.available_stock ?? item.current_stock ?? 0);
+                    const soon = Number(item.expiring_batches ?? 0) > 0;
                     return (
-                      <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                      <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer" onClick={() => setDetailId(item.id)}>
+                        <td className="px-4 py-3" onClick={e => { e.stopPropagation(); if (item.photo_url) setPreview(item); else setDetailId(item.id); }}>
+                          <AuthImage src={item.photo_url} alt={item.name} className="w-11 h-11 rounded-lg object-cover"
+                            fallback={<div className="w-11 h-11 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center" title="No photo"><Pill className="w-5 h-5 text-gray-400" /></div>} />
+                        </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <AuthImage src={item.photo_url} alt={item.name} className="w-9 h-9 rounded-md object-cover flex-shrink-0"
-                              fallback={<div className="w-9 h-9 rounded-md bg-gray-100 dark:bg-gray-800 flex items-center justify-center"><Pill className="w-4 h-4 text-gray-400" /></div>} />
-                            <div>
-                              <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
-                              {item.generic_name && <p className="text-xs text-gray-400">{item.generic_name}</p>}
-                            </div>
+                          <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
+                          {item.generic_name && <p className="text-xs text-gray-400">{item.generic_name}</p>}
+                        </td>
+                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{item.brand_name || <span className="text-gray-300">—</span>}</td>
+                        <td className="px-4 py-3">{categoryBadge(item.category)}</td>
+                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{item.dosage_form || <span className="text-gray-300">—</span>}</td>
+                        <td className="px-4 py-3 text-right">
+                          <span className={`font-mono font-semibold ${status === 'healthy' ? 'text-gray-900 dark:text-white' : status === 'low' ? 'text-orange-600' : 'text-red-600'}`}>{fmt(avail)}</span>
+                          <span className="text-xs text-gray-400 ml-1">{item.unit}</span>
+                          <div className="mt-0.5 flex justify-end gap-1">
+                            {status !== 'healthy' && <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${badge.cls}`}>{badge.label}</span>}
+                            {soon && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-yellow-100 text-yellow-800">Expiring soon</span>}
                           </div>
                         </td>
-                        <td className="px-4 py-3">{categoryBadge(item.category)}</td>
-                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{item.unit}</td>
-                        <td className={`px-4 py-3 text-right font-mono font-semibold ${isLow ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
-                          {fmt(item.current_stock ?? 0)}
-                          {isLow && <AlertTriangle className="w-3.5 h-3.5 inline ml-1 text-amber-500" />}
-                        </td>
                         <td className="px-4 py-3 text-right font-mono text-gray-500">{fmt(item.reorder_level ?? 0)}</td>
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={() => setStockModal({ id: item.id, name: item.name })}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#176B4A] bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded-md transition-colors"
-                          >
-                            <Package className="w-3 h-3" />
-                            Add Stock
-                          </button>
-                          <button onClick={() => setEditItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 rounded-md">
-                            <Pencil className="w-3 h-3" /> Edit
-                          </button>
-                          <button onClick={() => archiveItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 rounded-md">
-                            <Archive className="w-3 h-3" /> Archive
-                          </button>
+                        <td className="px-4 py-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                          <button onClick={() => setDetailId(item.id)} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 rounded-md"><Eye className="w-3 h-3" /> View</button>
+                          <button onClick={() => setStockModal({ id: item.id, name: item.name })} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#176B4A] bg-green-50 hover:bg-green-100 dark:bg-green-900/20 rounded-md"><Package className="w-3 h-3" /> Add Stock</button>
+                          <button onClick={() => setEditItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 rounded-md"><Pencil className="w-3 h-3" /> Edit</button>
+                          <button onClick={() => setAdjustItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-md"><SlidersHorizontal className="w-3 h-3" /> Adjust</button>
+                          <button onClick={() => archiveItem(item)} className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 rounded-md"><Archive className="w-3 h-3" /> Archive</button>
                         </td>
                       </tr>
                     );
@@ -242,6 +324,7 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
               </table>
               </>
             )}
+            </div>
           </div>
         )}
 
@@ -353,20 +436,34 @@ export function MedicinesView({ initialSummary, initialItems }: Props) {
 
       {/* Modals */}
       {showAddMed && (
-        <AddMedicineModal onClose={() => { setShowAddMed(false); qc.invalidateQueries({ queryKey: ['medicines-items'] }); qc.invalidateQueries({ queryKey: ['medicines-summary'] }); }} />
+        <AddMedicineModal onClose={(saved?: boolean) => { setShowAddMed(false); refresh(); if (saved) setNotice('Medicine added.'); }} />
       )}
       {editItem && (
-        <AddMedicineModal item={editItem} onClose={() => { setEditItem(null); qc.invalidateQueries({ queryKey: ['medicines-items'] }); qc.invalidateQueries({ queryKey: ['medicines-summary'] }); }} />
+        <AddMedicineModal item={editItem} onClose={(saved?: boolean) => { setEditItem(null); refresh(); if (saved) setNotice('Medicine updated.'); }} />
       )}
       {stockModal && (
         <AddMedicineStockModal
           medicineId={stockModal.id}
           medicineName={stockModal.name}
-          onClose={() => { setStockModal(null); qc.invalidateQueries({ queryKey: ['medicines-items'] }); }}
+          onClose={() => { setStockModal(null); refresh(); }}
         />
       )}
       {adminModal && (
-        <RecordAdministrationModal onClose={() => { setAdminModal(false); qc.invalidateQueries({ queryKey: ['medicines-summary'] }); }} />
+        <RecordAdministrationModal onClose={() => { setAdminModal(false); refresh(); }} />
+      )}
+      {showAi && <AiAssistSettings onClose={() => setShowAi(false)} />}
+      {adjustItem && (
+        <AdjustStockModal item={adjustItem} onClose={(saved?: boolean) => { setAdjustItem(null); refresh(); if (saved) setNotice('Stock adjustment recorded.'); }} />
+      )}
+      {detailId && (
+        <MedicineDetailsDialog id={detailId} onClose={() => setDetailId(null)}
+          onEdit={(it) => { setEditItem(it); }}
+          onAddStock={(it) => setStockModal({ id: it.id, name: it.name })} />
+      )}
+      {preview && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setPreview(null)}>
+          <AuthImage src={preview.photo_url} alt={preview.name} className="max-h-[85vh] max-w-[92vw] object-contain rounded-lg" />
+        </div>
       )}
     </div>
   );

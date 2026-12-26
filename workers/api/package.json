@@ -7,7 +7,7 @@
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types",
     "type-check": "tsc --noEmit",
-    "test": "node test/integration/build.mjs && node --test test/permissions.test.mjs test/integration/api.test.mjs test/integration/smoke.test.mjs test/integration/security.test.mjs test/integration/records.test.mjs test/integration/sheds.test.mjs test/integration/approvals.test.mjs test/integration/inventory-sync.test.mjs test/integration/ledgers.test.mjs test/integration/billing.test.mjs test/integration/payslip.test.mjs test/integration/documents.test.mjs test/integration/fk-regressions.test.mjs test/integration/medicine-ledger.test.mjs",
+    "test": "node test/integration/build.mjs && node --test --experimental-strip-types test/permissions.test.mjs test/integration/api.test.mjs test/integration/smoke.test.mjs test/integration/security.test.mjs test/integration/records.test.mjs test/integration/sheds.test.mjs test/integration/approvals.test.mjs test/integration/inventory-sync.test.mjs test/integration/ledgers.test.mjs test/integration/billing.test.mjs test/integration/payslip.test.mjs test/integration/documents.test.mjs test/integration/fk-regressions.test.mjs test/integration/medicine-ledger.test.mjs test/integration/scan-assist.test.mjs test/integration/label-parser.test.mjs",
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {
