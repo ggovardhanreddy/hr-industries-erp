@@ -183,3 +183,28 @@ export async function scrubPublicResponses(c: Context<Env>, next: Next) {
   const headers = new Headers(c.res.headers); headers.delete('content-length');
   c.res = new Response(JSON.stringify(scrub(json, !/^\/api\/v1\/(medicines|feed)\b/.test(c.req.path))), { status: c.res.status, headers });
 }
+
+// ── Closed-day lock ─────────────────────────────────────────────────────────────────────
+// Once an administrator has finalised a day (daily_farm_closing.status = 'closed'), new operational records
+// dated that day are refused with 423 until the day is reopened (with a reason, audited).
+// Limits: the date is read from the request body, so edits to an existing record that do not resend its date
+// are not caught, and uploads (multipart) are not inspected.
+const LOCKED_PREFIXES = ['/api/v1/dairy', '/api/v1/feed', '/api/v1/dung', '/api/v1/medicines', '/api/v1/cleaning', '/api/v1/health', '/api/v1/facilities', '/api/v1/breeding'];
+const DAY_KEYS = ['record_date', 'collection_date', 'weigh_date', 'transaction_date', 'sale_date', 'observation_date', 'log_date', 'feed_date', 'event_date', 'distribution_date', 'admin_date', 'adjusted_on', 'transfer_date'];
+export async function closedDayGuard(c: Context<Env>, next: Next) {
+  const m = c.req.method;
+  if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS' || !c.get('admin') || !underPrefix(c.req.path, LOCKED_PREFIXES)) return next();
+  if (!(c.req.header('content-type') ?? '').includes('application/json')) return next();
+  const body: any = await c.req.raw.clone().json().catch(() => null);
+  if (!body || typeof body !== 'object') return next();
+  const dates = new Set<string>();
+  for (const k of DAY_KEYS) if (typeof body[k] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(body[k])) dates.add(body[k].slice(0, 10));
+  if (dates.size === 0) return next();
+  const co = c.get('user')?.company_id;
+  if (!co) return next();
+  for (const d of dates) {
+    const row = await c.env.DB.prepare(`SELECT 1 AS x FROM daily_farm_closing WHERE company_id = ? AND closing_date = ? AND status = 'closed'`).bind(co, d).first();
+    if (row) return c.json({ success: false, code: 'day_closed', error: `${d} has been closed. Reopen the day (with a reason) before adding or changing records for it.` }, 423);
+  }
+  return next();
+}
