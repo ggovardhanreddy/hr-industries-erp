@@ -1,6 +1,7 @@
 export const runtime = 'edge';
 
-import { serverApi } from '@/lib/api/server';
+import { serverApi, isMissing, ApiError } from '@/lib/api/server';
+import { LoadFailure } from '@/components/shared/LoadFailure';
 import { getServerUser } from '@/lib/api/server';
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -50,8 +51,9 @@ export default async function BillDetailPage({ params }: PageProps) {
   try {
     const res = await serverApi<any>(`/api/v1/finance/bills/${id}`);
     bill = res?.data ?? res;
-  } catch {
-    notFound();
+  } catch (err: any) {
+    if (isMissing(err)) notFound();
+    return <LoadFailure what="bill" reason={err instanceof ApiError ? `${err.status} ${err.message}` : String(err?.message ?? err)} backHref="/bills" backLabel="Back to Bills" />;
   }
 
   if (!bill) notFound();

@@ -1,6 +1,7 @@
 export const runtime = 'edge';
 
-import { serverApi, getServerUser } from '@/lib/api/server';
+import { serverApi, getServerUser, isMissing, ApiError } from '@/lib/api/server';
+import { LoadFailure } from '@/components/shared/LoadFailure';
 import { redirect, notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -42,8 +43,8 @@ export default async function MachineDetailPage({ params }: PageProps) {
       serverApi<any>(`/api/v1/paper/machines/${id}/maintenance`),
     ]);
   } catch (err: any) {
-    if (err.message === 'UNAUTHORIZED') redirect('/auth/login');
-    notFound();
+    if (isMissing(err)) notFound();
+    return <LoadFailure what="machine" reason={err instanceof ApiError ? `${err.status} ${err.message}` : String(err?.message ?? err)} backHref="/paper" backLabel="Back to Paper" />;
   }
 
   const machineInfo = machine?.data ?? machine ?? {};

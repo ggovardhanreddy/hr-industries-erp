@@ -247,6 +247,23 @@ finance.post('/bills', async (c) => {
   }
 });
 
+finance.get('/bills/:id', async (c) => {
+  try {
+    const user = c.get('user');
+    const row = await c.env.DB
+      .prepare(
+        `SELECT b.*, s.name AS supplier_name, s.phone AS supplier_phone
+         FROM bills b JOIN suppliers s ON s.id = b.supplier_id
+         WHERE b.id = ? AND b.company_id = ?`,
+      )
+      .bind(c.req.param('id'), user.company_id).first<Record<string, unknown>>();
+    if (!row) return c.json({ success: false, error: 'Bill not found' }, 404);
+    return c.json({ success: true, data: { ...row, suppliers: { name: row.supplier_name, phone: row.supplier_phone } } });
+  } catch {
+    return c.json({ success: false, error: 'Failed to fetch bill' }, 500);
+  }
+});
+
 finance.patch('/bills/:id', async (c) => {
   try {
     const user = c.get('user');
