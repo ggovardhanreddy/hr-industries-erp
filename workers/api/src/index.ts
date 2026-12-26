@@ -37,6 +37,7 @@ import backupRoutes from './routes/backup';
 import mediaRoutes from './routes/media';
 import recordsRoutes from './routes/records';
 import approvalsRoutes from './routes/approvals';
+import billingRoutes from './routes/billing';
 import { accessControl, auditMutations } from './middleware/access';
 import { isAllowedOrigin } from './lib/origins';
 
@@ -129,6 +130,7 @@ app.route('/api/v1/backups', backupRoutes);
 app.route('/api/v1/media', mediaRoutes);
 app.route('/api/v1/records', recordsRoutes);
 app.route('/api/v1/approval-items', approvalsRoutes);
+app.route('/api/v1/billing', billingRoutes);
 
 export default {
   fetch: app.fetch,
