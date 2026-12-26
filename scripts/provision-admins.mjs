@@ -21,7 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ADMINS = ['Hemanth', 'Govardhan', 'Lohitha'];
-const MIN_LEN = 12;
+const MIN_LEN = 4;
+const MAX_LEN = 12;
 const ITER = 100000; // Cloudflare Workers' PBKDF2 maximum
 
 const args = process.argv.slice(2);
@@ -44,7 +45,7 @@ export async function hashPassword(password) {
 function promptHidden(label) {
   return new Promise((resolve, reject) => {
     if (!process.stdin.isTTY) return reject(new Error(`No TTY to prompt for ${label}. Set ADMIN_PASSWORD_${label.toUpperCase()} instead.`));
-    process.stdout.write(`Password for ${label} (min ${MIN_LEN} chars, input hidden): `);
+    process.stdout.write(`Password for ${label} (${MIN_LEN}-${MAX_LEN} characters, input hidden): `);
     let buf = '';
     process.stdin.setRawMode(true); process.stdin.resume(); process.stdin.setEncoding('utf8');
     const onData = (ch) => {
@@ -67,7 +68,7 @@ async function main() {
   for (const name of targets) {
     let pw = process.env[`ADMIN_PASSWORD_${name.toUpperCase()}`];
     if (!pw) pw = await promptHidden(name);
-    if (pw.length < MIN_LEN) { console.error(`Password for ${name} must be at least ${MIN_LEN} characters.`); process.exit(2); }
+    if (pw.length < MIN_LEN || pw.length > MAX_LEN) { console.error(`Password for ${name} must be ${MIN_LEN} to ${MAX_LEN} characters.`); process.exit(2); }
     const id = 'adm-' + name.toLowerCase();
     const h = await hashPassword(pw);
     stmts.push(
