@@ -374,7 +374,7 @@ medicines.post('/prescriptions', async (c) => {
         )
         .bind(
           prescId, user.company_id, d.health_record_id ?? null,
-          d.entity_type, d.entity_id, d.vet_name ?? null, d.vet_contact ?? null,
+          d.entity_type, d.entity_id, d.vet_name ?? 'Not recorded', d.vet_contact ?? null,
           d.prescription_date, d.diagnosis ?? null, d.status ?? 'active', ts, ts,
         ),
     ];
@@ -392,8 +392,8 @@ medicines.post('/prescriptions', async (c) => {
           )
           .bind(
             itemId, user.company_id, prescId, item.medicine_id,
-            item.dose_amount, item.dose_unit, item.frequency ?? null,
-            item.duration_days ?? null, item.route ?? null,
+            item.dose_amount, item.dose_unit, item.frequency ?? 'as directed',
+            item.duration_days ?? 1, item.route ?? null,
             item.total_doses ?? null, 0,
             item.start_date ?? null, item.end_date ?? null, ts,
           ),
@@ -640,7 +640,7 @@ medicines.post('/administrations', async (c) => {
         .bind(
           id, user.company_id, d.prescription_item_id, d.medicine_id,
           d.medicine_batch_id ?? null, d.entity_type, d.entity_id,
-          user.id, dateStr, d.admin_time ?? null, d.quantity_used, ts,
+          null, dateStr, d.admin_time ?? null, d.quantity_used, ts,
         ),
     ];
 

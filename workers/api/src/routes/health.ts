@@ -113,7 +113,7 @@ health.post('/observations', async (c) => {
         d.duration_hours ?? null, d.temperature_c ?? null,
         d.measurements ? JSON.stringify(d.measurements) : null,
         d.attachments ? JSON.stringify(d.attachments) : null,
-        d.reported_by ?? user.id, d.requires_vet ? 1 : 0, 0,
+        d.reported_by ?? null, d.requires_vet ? 1 : 0, 0,
         d.health_record_id ?? null,
         d.recovery_status ?? 'ongoing',
         d.follow_up_date ?? null, d.notes ?? null, ts, ts,
