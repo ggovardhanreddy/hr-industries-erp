@@ -90,7 +90,7 @@ export function AppHeader({ partner }: AppHeaderProps) {
   });
 
   const markAllMutation = useMutation({
-    mutationFn: () => apiCall('/api/v1/notifications/mark-all-read', { method: 'POST' }),
+    mutationFn: () => apiCall('/api/v1/notifications/read-all', { method: 'PATCH' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
       qc.invalidateQueries({ queryKey: ['notifications-recent'] });

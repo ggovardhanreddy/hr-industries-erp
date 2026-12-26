@@ -71,13 +71,18 @@ Anyone with the link can view and change all data. To turn login back on, set bo
 | D1 migrations 0007–0010 | Applied with verification |
 | Mobile app on the Workers API | Not done (Supabase-based) |
 | 3D website, push notifications, live sync | Not done |
-| Excel/PDF exports | Not done |
+| Reports (Excel via `xlsx`, printable report) | Built (web). Not verified against live data |
 | Automated tests and PR build checks | Not done |
 | Double-entry posting for purchases and milk sales | Not done |
 | Roles beyond owner and partner | Not done |
 | Tested restore process | Not done |
 
 Many routes have only been type-checked, not exercised against real data.
+
+**Known gaps (web screens calling API routes that do not exist):** `/api/v1/hr/*` (employee, attendance, payroll and advance
+forms; the API serves `/api/v1/employees/*`), `/api/v1/finance/bank-accounts`, `/suppliers`, `/customers` and bill approve,
+and `/api/v1/inventory/transactions` (the API has `/inventory/items/:id/transaction`). These forms will error until the
+routes or the web calls are aligned.
 
 ---
 
