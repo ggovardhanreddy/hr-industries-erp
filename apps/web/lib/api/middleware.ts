@@ -18,6 +18,23 @@ const needsAdmin = (pathname: string) =>
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // ── Host canonicalisation (custom domain) ───────────────────────────────────
+  // www.hrgroups.dev -> https://hrgroups.dev (permanent, path and query preserved).
+  const host = (request.headers.get('host') ?? '').toLowerCase();
+  if (host === 'www.hrgroups.dev') {
+    return NextResponse.redirect(`https://hrgroups.dev${pathname}${request.nextUrl.search}`, 301);
+  }
+  // Old address -> canonical domain. OFF unless the owner sets NEXT_PUBLIC_REDIRECT_OLD_HOST=true at build
+  // time, which must only happen after https://hrgroups.dev has been verified. Never applied to /api/ or /_next/.
+  if (
+    process.env.NEXT_PUBLIC_REDIRECT_OLD_HOST === 'true' &&
+    host === 'hrgroups.pages.dev' &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/_next')
+  ) {
+    return NextResponse.redirect(`https://hrgroups.dev${pathname}${request.nextUrl.search}`, 308);
+  }
+
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/') ||

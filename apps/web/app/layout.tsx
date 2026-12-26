@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AdminAuthProvider } from '@/components/auth/AdminAuth';
+import { SITE_URL } from '@/lib/site';
 import { InstallPrompt } from '@/components/marketing/InstallPrompt';
 
 export const runtime = 'edge';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: './' },
   title: {
     default: 'HR Industries ERP',
     template: '%s | HR Industries',

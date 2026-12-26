@@ -1,5 +1,6 @@
 'use client';
 
+import { RemoveRecordButton } from '@/components/shared/RemoveRecordButton';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
@@ -111,7 +112,8 @@ export function PurchasingView() {
             <Table head={['Supplier', 'Phone', 'GST', 'Outstanding']}>
               {suppliers.map((s: any) => (
                 <tr key={s.id}><td className="px-4 py-3 font-medium">{s.name}</td><td className="px-4 py-3">{s.phone ?? '—'}</td>
-                  <td className="px-4 py-3">{s.gst_number ?? '—'}</td><td className="px-4 py-3">{inr(s.outstanding)}</td></tr>))}
+                  <td className="px-4 py-3">{s.gst_number ?? '—'}</td><td className="px-4 py-3">{inr(s.outstanding)}</td><td className="px-3 py-3"><RemoveRecordButton kind="suppliers" id={s.id} label={String(s.name)} mode="archive" /></td>
+</tr>))}
             </Table>)}
         </Card>)}
 

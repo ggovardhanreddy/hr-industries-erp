@@ -1,6 +1,7 @@
 import { Context, Next } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { type Env, type UserContext } from '../lib/db';
+import { isAllowedOrigin } from '../lib/origins';
 import { SESSION_COOKIE, resolveSession, timingSafeEqual, writeAudit, clientIp, type AdminIdentity } from '../lib/admin';
 
 /**
@@ -23,10 +24,10 @@ export const PRIVATE_GET_PREFIXES = [
   '/api/v1/notifications',
   '/api/v1/dashboard',
   '/api/v1/auth/audit-log',
+  '/api/v1/records',
 ];
 // Routes that must be reachable without a session.
 const OPEN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/me']);
-const ALLOWED_ORIGINS = ['https://hrgroups.reddivaripalli.com', 'https://hrgroups.pages.dev', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'];
 
 const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
 
@@ -37,13 +38,18 @@ const underPrefix = (path: string, prefixes: string[]) => prefixes.some((p) => p
  */
 interface CompanyOwner { partner_id: string; company_id: string; user_id: string }
 async function companyOwner(c: Context<Env>): Promise<CompanyOwner | null> {
+  // COMPANY_ID pins the company explicitly (wrangler.toml [vars]). Without it we fall back to the first
+  // owner partner by creation order, which is deterministic (rowid) instead of depending on the query plan.
+  const pinned = c.env.COMPANY_ID?.trim() || null;
   return c.env.DB
     .prepare(
       `SELECT p.id AS partner_id, p.company_id, u.id AS user_id
        FROM partners p JOIN users u ON u.id = p.user_id
-       ORDER BY CASE WHEN p.role = 'owner' THEN 0 ELSE 1 END
+       WHERE (? IS NULL OR p.company_id = ?)
+       ORDER BY CASE WHEN p.role = 'owner' THEN 0 ELSE 1 END, p.rowid
        LIMIT 1`,
     )
+    .bind(pinned, pinned)
     .first<CompanyOwner>();
 }
 
@@ -82,7 +88,7 @@ export async function accessControl(c: Context<Env>, next: Next) {
     if (!isRead && !OPEN_PATHS.has(path)) {
       if (viaCookie) {
         const origin = c.req.header('Origin');
-        if (origin && !ALLOWED_ORIGINS.includes(origin) && !origin.endsWith('.hrgroups.pages.dev')) {
+        if (origin && !isAllowedOrigin(origin)) {
           return c.json({ success: false, error: 'Cross-origin request refused' }, 403);
         }
         const csrf = c.req.header('X-CSRF-Token') ?? '';

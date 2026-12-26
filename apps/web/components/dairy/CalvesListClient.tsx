@@ -1,5 +1,6 @@
 'use client';
 
+import { RemoveRecordButton } from '@/components/shared/RemoveRecordButton';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -128,7 +129,8 @@ export function CalvesListClient({ initialCalves }: { initialCalves: CalfRecord[
                     <td className="px-3 py-3 text-gray-500">{calf.shed ?? '—'}</td>
                     <td className="px-3 py-3"><span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">{calf.status ?? 'active'}</span></td>
                     <td className="px-4 py-3"><Link href={`/dairy/calves/${calf.id}`} className="text-xs text-[#176B4A] hover:underline">View →</Link></td>
-                  </tr>
+                  <td className="px-3 py-3"><RemoveRecordButton kind="calves" id={calf.id} label={String(calf.name || calf.calf_id)} mode="archive" /></td>
+</tr>
                 ))}
               </tbody>
             </table>

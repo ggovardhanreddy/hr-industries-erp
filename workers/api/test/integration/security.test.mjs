@@ -175,6 +175,7 @@ test('TEST 5/6/7 cow lifecycle: archive keeps history, hidden from active list, 
   assert.equal(arch.status, 200); assert.equal(arch.json.archived, true);
   const active = await pub.call('GET', '/api/v1/dairy/cows');
   assert.ok(!active.json.data.some((x) => x.id === cow.id), 'archived cow is not in the active list');
+  assert.equal((await pub.call('GET', '/api/v1/dairy/cows?archived=true')).status, 401, 'archive view is admin-only');
   const archived = await a.call('GET', '/api/v1/dairy/cows?archived=true');
   const row = archived.json.data.find((x) => x.id === cow.id);
   assert.ok(row); assert.equal(row.status, 'pregnant', 'status is preserved, not overwritten');
@@ -338,4 +339,31 @@ test('REGRESSION: a user-less partner row in another company must not decide whi
   const made = await c.call('POST', '/api/v1/dairy/cows', { cow_id: 'C2', name: 'New' });
   assert.equal(made.status, 201);
   assert.equal(d.raw.prepare(`SELECT company_id c FROM cows WHERE cow_id='C2'`).get().c, 'comp-hrind-001', 'written to the right company');
+});
+
+test('custom domain origins: hrgroups.dev and www are allowed; look-alikes and other sites are refused', async () => {
+  const a = mk(); a.state.ip = '10.6.6.6'; assert.equal((await a.login('Govardhan', TEST_ADMINS.Govardhan)).status, 200);
+  for (const o of ['https://hrgroups.dev', 'https://www.hrgroups.dev', 'https://hrgroups.pages.dev', 'https://abc123.hrgroups.pages.dev']) {
+    assert.equal((await a.call('POST', '/api/v1/tasks', { title: 't' }, { origin: o })).status, 201, o);
+  }
+  for (const o of ['https://hrgroups.dev.evil.com', 'https://evilhrgroups.dev', 'http://hrgroups.dev.attacker.io', 'https://x.hrgroups.dev', 'https://evil.com.hrgroups.pages.dev.evil.com']) {
+    assert.equal((await a.call('POST', '/api/v1/tasks', { title: 't' }, { origin: o })).status, 403, o);
+  }
+  const pre = await pub.call('OPTIONS', '/api/v1/dairy/cows', undefined, { origin: 'https://hrgroups.dev', 'access-control-request-method': 'POST' });
+  assert.equal(pre.res.headers.get('access-control-allow-origin'), 'https://hrgroups.dev');
+  assert.equal(pre.res.headers.get('access-control-allow-credentials'), 'true');
+  const bad = await pub.call('OPTIONS', '/api/v1/dairy/cows', undefined, { origin: 'https://evil.com', 'access-control-request-method': 'POST' });
+  assert.notEqual(bad.res.headers.get('access-control-allow-origin'), 'https://evil.com');
+});
+
+test('COMPANY_ID pins the company even when another user-linked owner partner sorts first', async () => {
+  const d = makeD1(); migrate(d);
+  d.raw.exec(`INSERT INTO users (id,email,password_hash,full_name) VALUES ('u1','a@x.in','x','A'),('u2','b@x.in','x','B');
+    INSERT INTO companies (id,name) VALUES ('other','Other');
+    INSERT INTO partners (rowid,id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES (-9,'wrong','other','u2','B','b@x.in','owner',0,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO partners (id,company_id,user_id,name,email,role,capital_share,permissions,status,created_at,updated_at) VALUES ('right','comp-hrind-001','u1','A','a@x.in','owner',100,'[]','active','2026-01-01','2026-01-01');
+    INSERT INTO cows (id,company_id,cow_id,name,status) VALUES ('cw','comp-hrind-001','C1','Mine','active');`);
+  const base = { DB: d, STORAGE: makeR2() };
+  assert.equal((await makeClient(app, { ...base, COMPANY_ID: 'comp-hrind-001' }).call('GET', '/api/v1/dairy/cows')).json.data.length, 1, 'pinned');
+  assert.equal((await makeClient(app, base).call('GET', '/api/v1/dairy/cows')).json.data.length, 0, 'unpinned falls back to first owner by rowid (deterministic)');
 });
