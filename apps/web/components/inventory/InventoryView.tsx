@@ -177,6 +177,9 @@ export function InventoryView() {
                         {formatCurrency(item.unit_cost ?? 0)}
                       </td>
                       <td className="px-4 py-3 text-center">
+                        {item.source && item.source !== 'inventory' ? (
+                          <a href={item.source === 'feed' ? '/feed' : '/medicines'} className="text-xs text-blue-700 hover:underline">Manage in {item.source === 'feed' ? 'Feed' : 'Medicines'}</a>
+                        ) : (
                         <button
                           onClick={() => { setStockItemId(item.id); setShowRecordStock(true); }}
                           className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-[#142B45]/5 hover:bg-[#142B45]/10 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 text-[#142B45] dark:text-blue-300 font-medium transition-colors"
@@ -184,6 +187,7 @@ export function InventoryView() {
                           <ArrowDownToLine className="w-3 h-3" />
                           Stock
                         </button>
+                        )}
                       </td>
                     </tr>
                   );
