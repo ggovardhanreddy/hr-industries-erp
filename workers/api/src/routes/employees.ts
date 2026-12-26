@@ -289,6 +289,45 @@ employees.post('/', async (c) => {
   }
 });
 
+/**
+ * GET /employees/:id/payslip?month=YYYY-MM&advance_deduct=N — salary computed from attendance. Nothing is saved.
+ * Rules (returned in `rules`): present=1 day, half_day=0.5, holiday and weekly off are paid for monthly/weekly staff and
+ * unpaid for daily-wage staff, leave and absent are unpaid. Credit = earnings, debit = deductions. An advance is only
+ * recovered when the caller passes advance_deduct (capped at the outstanding advance and at the earnings), so it can never
+ * be deducted twice: recovery is recorded when the payslip is saved as paid.
+ */
+employees.get('/:id/payslip', async (c) => {
+  const user = c.get('user'); const db = c.env.DB; const id = c.req.param('id');
+  const month = c.req.query('month') ?? '';
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return c.json({ success: false, error: 'month must be YYYY-MM' }, 400);
+  const emp = await db.prepare(`SELECT id, full_name, base_salary, salary_type FROM employees WHERE id = ? AND company_id = ?`).bind(id, user.company_id)
+    .first<{ id: string; full_name: string; base_salary: number; salary_type: 'monthly' | 'daily' | 'weekly' }>();
+  if (!emp) return c.json({ success: false, error: 'Employee not found' }, 404);
+  const [y, m] = month.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const att = await db.prepare(`SELECT status, COUNT(*) n, COALESCE(SUM(overtime_hours),0) ot FROM attendance WHERE company_id = ? AND employee_id = ? AND date BETWEEN ? AND ? GROUP BY status`)
+    .bind(user.company_id, id, `${month}-01`, `${month}-${String(days).padStart(2, '0')}`).all<{ status: string; n: number; ot: number }>();
+  const n: Record<string, number> = {}; let overtime = 0;
+  for (const r of att.results) { n[r.status] = r.n; overtime += r.ot; }
+  const paidOffs = emp.salary_type === 'daily' ? 0 : (n.holiday ?? 0) + (n.off ?? 0);
+  const payableDays = (n.present ?? 0) + 0.5 * (n.half_day ?? 0) + paidOffs;
+  const rate = emp.salary_type === 'monthly' ? emp.base_salary / days : emp.salary_type === 'weekly' ? emp.base_salary / 7 : emp.base_salary;
+  const earned = Math.round(rate * payableDays * 100) / 100;
+  const adv = await db.prepare(`SELECT COALESCE(SUM(amount - recovered_amount),0) o FROM salary_advances WHERE company_id = ? AND employee_id = ? AND status = 'active'`).bind(user.company_id, id).first<{ o: number }>();
+  const outstanding = adv?.o ?? 0;
+  const want = Number(c.req.query('advance_deduct') ?? 0);
+  const advance = Math.max(0, Math.min(isFinite(want) ? want : 0, outstanding, earned));
+  const paid = await db.prepare(`SELECT id, status FROM salary_payments WHERE company_id = ? AND employee_id = ? AND payment_month = ?`).bind(user.company_id, id, month).first<{ id: string; status: string }>();
+  return c.json({ success: true, data: {
+    employee: { id: emp.id, name: emp.full_name, salary_type: emp.salary_type, base_salary: emp.base_salary }, month, days_in_month: days,
+    attendance: { present: n.present ?? 0, half_day: n.half_day ?? 0, absent: n.absent ?? 0, leave: n.leave ?? 0, holiday: n.holiday ?? 0, off: n.off ?? 0, marked: att.results.reduce((a, r) => a + r.n, 0) },
+    payable_days: payableDays, daily_rate: Math.round(rate * 100) / 100, overtime_hours: overtime,
+    credit: { earned_salary: earned }, debit: { advance_recovery: advance }, net_pay: Math.round((earned - advance) * 100) / 100,
+    advance_outstanding: outstanding, already_saved: paid ?? null,
+    rules: 'present=1, half_day=0.5, holiday/off paid for monthly and weekly staff only, leave and absent unpaid; overtime not included',
+  } });
+});
+
 employees.get('/:id', async (c) => {
   try {
     const user = c.get('user');
