@@ -10,6 +10,7 @@ import { EditCowModal } from './EditCowModal';
 import { api } from '@/lib/api/client';
 import { AuthImage } from '@/components/shared/AuthImage';
 import { AddCowModal } from './AddCowModal';
+import { SHEDS, shedLabel, isAssigned } from '@/lib/sheds';
 
 interface CowRow {
   id: string; cow_id: string; name?: string; ear_tag?: string; breed?: string;
@@ -26,6 +27,10 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [shed, setShed] = useState('');
+  const [tab, setTab] = useState<'all' | 'HR' | 'LR'>('all');
+  const [transfer, setTransfer] = useState<CowRow | null>(null);
+  const [tShed, setTShed] = useState('HR');
+  const [tReason, setTReason] = useState('');
 
   const { data: cows = [], isLoading, error, refetch } = useQuery({
     queryKey: ['cows', view],
@@ -40,12 +45,12 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
   };
 
   const list = cows as CowRow[];
-  const sheds = [...new Set(list.map(c => c.shed).filter(Boolean))] as string[];
+  const counts = { all: list.length, HR: list.filter(c => c.shed === 'HR').length, LR: list.filter(c => c.shed === 'LR').length, none: list.filter(c => !isAssigned(c.shed)).length };
   const statuses = [...new Set(list.map(c => c.status).filter(Boolean))] as string[];
   const q = search.trim().toLowerCase();
   const filtered = list.filter(c =>
     (!q || [c.cow_id, c.name, c.ear_tag, c.breed].some(v => v?.toLowerCase().includes(q))) &&
-    (!status || c.status === status) && (!shed || c.shed === shed));
+    (!status || c.status === status) && (tab === 'all' || c.shed === tab) && (!shed || (shed === 'NONE' ? !isAssigned(c.shed) : c.shed === shed)));
 
   const sel = 'px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800';
 
@@ -72,6 +77,16 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Sheds">
+        {([['all', 'All Cows', counts.all], ['HR', 'Shed A – HR', counts.HR], ['LR', 'Shed B – LR', counts.LR]] as const).map(([k, label, n]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`px-4 py-2 rounded-lg text-sm font-medium border ${tab === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-700 border-gray-200'}`}>
+            {label} <span className="opacity-70">({n})</span>
+          </button>
+        ))}
+        {counts.none > 0 && <span className="px-3 py-2 text-xs text-amber-700 bg-amber-50 rounded-lg">{counts.none} not assigned to a shed – use “Assign shed” after checking the cow</span>}
+      </div>
+
       <div className="flex flex-wrap gap-3">
         <div className="relative">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
@@ -84,7 +99,8 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
         </select>
         <select value={shed} onChange={e => setShed(e.target.value)} className={sel}>
           <option value="">All sheds</option>
-          {sheds.map(s => <option key={s} value={s}>{s}</option>)}
+          {SHEDS.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}
+          <option value="NONE">Shed Not Assigned</option>
         </select>
       </div>
 
@@ -124,13 +140,14 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
                   </td>
                   <td className="px-4 py-3 text-gray-600">{c.ear_tag || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.breed || '—'}</td>
-                  <td className="px-4 py-3 text-gray-600">{c.shed || '—'}</td>
+                  <td className={`px-4 py-3 ${isAssigned(c.shed) ? 'text-gray-600' : 'text-amber-700'}`}>{shedLabel(c.shed)}</td>
                   <td className="px-4 py-3 text-gray-600">{c.status || '—'}</td>
                   <td className="px-4 py-3 text-gray-600">{c.lactation_no ?? '—'}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3 text-xs whitespace-nowrap">
                       {view === 'active' ? (<>
                         <Link href={`/dairy/cows/${c.id}`} className="text-[#176B4A] hover:underline">View</Link>
+                        <button onClick={gated(() => { setTShed(c.shed === 'HR' ? 'LR' : 'HR'); setTReason(''); setTransfer(c); })} className="text-blue-700 hover:underline">{isAssigned(c.shed) ? 'Transfer shed' : 'Assign shed'}</button>
                         <button onClick={gated(() => setEditing(c))} className="inline-flex items-center gap-1 text-gray-600 hover:text-gray-900"><Pencil className="w-3.5 h-3.5" />Edit</button>
                         <button onClick={gated(() => setDeleting(c))} className="inline-flex items-center gap-1 text-red-600 hover:text-red-800"><Archive className="w-3.5 h-3.5" />Delete</button>
                       </>) : (
@@ -145,6 +162,25 @@ export function CowsListClient({ initialCows }: { initialCows: CowRow[] }) {
         )}
       </div>
 
+      {transfer && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-xl p-5 w-full max-w-sm space-y-3">
+            <h2 className="font-semibold">{isAssigned(transfer.shed) ? 'Transfer' : 'Assign'} {transfer.name || transfer.cow_id}</h2>
+            <p className="text-xs text-gray-500">Current: {shedLabel(transfer.shed)}</p>
+            <select value={tShed} onChange={e => setTShed(e.target.value)} className={sel + ' w-full'}>
+              {SHEDS.map(s => <option key={s.code} value={s.code}>{s.label}</option>)}
+            </select>
+            <input value={tReason} onChange={e => setTReason(e.target.value)} placeholder="Reason" className={sel + ' w-full'} />
+            <div className="flex justify-end gap-2">
+              <button className="px-3 py-2 text-sm" onClick={() => setTransfer(null)}>Cancel</button>
+              <button className="px-3 py-2 text-sm bg-amber-600 text-white rounded-lg" onClick={async () => {
+                try { await api.post(`/api/v1/dairy/cows/${transfer.id}/transfer-shed`, { new_shed: tShed, reason: tReason || undefined }); setNotice('Shed updated'); setTransfer(null); refetch(); }
+                catch (e: any) { setNotice(e.message || 'Could not update shed'); setTransfer(null); }
+              }}>Save</button>
+            </div>
+          </div>
+        </div>
+      )}
       {editing && <EditCowModal cow={editing as any} onClose={() => { setEditing(null); refetch(); }} />}
       {deleting && <CowArchiveDialog cow={deleting} onClose={() => setDeleting(null)} onDone={(k) => { setNotice(`${deleting.name || deleting.cow_id} ${k}`); setDeleting(null); refetch(); }} />}
       {showAdd && <AddCowModal onClose={() => { setShowAdd(false); refetch(); }} />}

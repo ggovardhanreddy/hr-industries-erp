@@ -43,18 +43,39 @@ inventory.get('/items', async (c) => {
     const db = c.env.DB;
     const { industry, category, is_active } = c.req.query();
 
-    let query = `SELECT * FROM inventory_items WHERE company_id = ?`;
+    let query = `SELECT ii.*, ii.min_stock AS min_stock_level,
+        COALESCE((SELECT SUM(t.quantity) FROM inventory_transactions t WHERE t.item_id = ii.id), 0) AS current_stock,
+        'inventory' AS source
+      FROM inventory_items ii WHERE ii.company_id = ? AND ii.category NOT IN ('medicine','medicines','feed')`;
     const binds: unknown[] = [user.company_id];
 
-    if (industry)    { query += ` AND industry = ?`;   binds.push(industry); }
-    if (category)    { query += ` AND category = ?`;   binds.push(category); }
+    if (industry)    { query += ` AND ii.industry = ?`;   binds.push(industry); }
+    if (category)    { query += ` AND ii.category = ?`;   binds.push(category); }
     if (is_active !== undefined) {
-      query += ` AND is_active = ?`;
+      query += ` AND ii.is_active = ?`;
       binds.push(is_active === 'true' ? 1 : 0);
     }
-    query += ` ORDER BY category, item_name ASC`;
+    query += ` ORDER BY ii.category, ii.item_name ASC`;
 
     const rows = await db.prepare(query).bind(...binds).all<Record<string, unknown>>();
+    const results: Record<string, unknown>[] = [...rows.results];
+    // Medicines and feed live ONLY in their own authoritative ledgers (medicine_items / feed_items).
+    // Inventory shows them read-only so web, mobile and these modules can never disagree.
+    const wantsDairy = !industry || industry === 'dairy';
+    const active = is_active === undefined ? null : (is_active === 'true' ? 1 : 0);
+    if (wantsDairy && (!category || category === 'medicine')) {
+      const m = await db.prepare(`SELECT id, name AS item_name, 'medicine' AS category, 'dairy' AS industry, unit, current_stock,
+          reorder_level, reorder_level AS min_stock_level, is_active, 'medicines' AS source FROM medicine_items
+          WHERE company_id = ? AND (? IS NULL OR is_active = ?) ORDER BY name`).bind(user.company_id, active, active).all<Record<string, unknown>>();
+      results.push(...m.results);
+    }
+    if (wantsDairy && (!category || category === 'feed')) {
+      const f = await db.prepare(`SELECT id, name AS item_name, 'feed' AS category, 'dairy' AS industry, unit, current_stock,
+          reorder_level, reorder_level AS min_stock_level, is_active, 'feed' AS source FROM feed_items
+          WHERE company_id = ? AND (? IS NULL OR is_active = ?) ORDER BY name`).bind(user.company_id, active, active).all<Record<string, unknown>>();
+      results.push(...f.results);
+    }
+    rows.results = results as any;
     return c.json({ success: true, data: rows.results, count: rows.results.length });
   } catch (err) {
     return c.json({ success: false, error: 'Failed to fetch inventory items' }, 500);
@@ -68,6 +89,9 @@ inventory.post('/items', async (c) => {
     const db = c.env.DB;
     const body = await c.req.json();
     const parsed = ItemSchema.safeParse(body);
+    if (parsed.success && ['medicine', 'medicines', 'feed'].includes(parsed.data.category.toLowerCase())) {
+      return c.json({ success: false, code: 'use_authoritative_ledger', error: 'Medicines and feed are managed in the Medicines and Feed modules (single stock ledger). Add the item there.' }, 409);
+    }
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;

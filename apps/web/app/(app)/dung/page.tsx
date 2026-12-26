@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { serverApi, getServerUser } from '@/lib/api/server';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import { DungLedgerPanel } from '@/components/dairy/ShedPanels';
 import { DungView } from '@/components/dung/DungView';
 
 export const metadata: Metadata = { title: 'Dung Management – HR Industries' };
@@ -19,5 +20,10 @@ export default async function DungPage() {
     // Allow fallback rendering
   }
 
-  return <DungView initialSummary={summary} />;
+  return (
+    <div className="space-y-4">
+      <div className="p-4 md:p-6 pb-0 max-w-7xl mx-auto"><DungLedgerPanel /></div>
+      <DungView initialSummary={summary} />
+    </div>
+  );
 }

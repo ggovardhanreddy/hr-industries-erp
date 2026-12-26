@@ -1,5 +1,6 @@
 'use client';
 
+import { shedLabel } from '@/lib/sheds';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
@@ -194,10 +195,10 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
           { href: '/dairy/milk', label: 'Milk Collection', icon: '🥛', desc: 'Daily records' },
           { href: '/health', label: 'Health Records', icon: '💉', desc: 'Veterinary' },
           { href: '/feed', label: 'Feed & Grass', icon: '🌾', desc: 'Inventory' },
-          { href: '/activities', label: 'Daily Operations', icon: '📋', desc: 'Shed activities' },
+          { href: '/closing', label: 'Daily Closing', icon: '📋', desc: 'End-of-day update' },
           { href: '/breeding', label: 'Breeding', icon: '🐃', desc: 'Calving records' },
-          { href: '/finance', label: 'Dairy Expenses', icon: '💰', desc: 'Costs' },
-          { href: '/finance', label: 'Dairy Income', icon: '📈', desc: 'Revenue' },
+          { href: '/bills', label: 'Bills & Invoices', icon: '🧾', desc: 'Who paid / whom we paid' },
+          { href: '/dung', label: 'Dung & Manure', icon: '♻️', desc: 'Collected, sold, remaining' },
         ].map(item => (
           <Link
             key={item.href}
@@ -262,7 +263,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
                           {cowDisplayName}
                         </p>
                         <p className="text-xs text-gray-400 truncate">
-                          {cow.breed} · {cow.shed} · Lactation {cow.lactation_no}
+                          {cow.breed} · {shedLabel(cow.shed)} · Lactation {cow.lactation_no}
                         </p>
                       </div>
                     </Link>

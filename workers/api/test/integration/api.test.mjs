@@ -38,7 +38,7 @@ test('health endpoint and unknown API path', async () => {
 
 let cow;
 test('cow create, read, edit (gender/health/ear tag), 404, 422', async () => {
-  const c = await call('POST', '/api/v1/dairy/cows', { cow_id: 'C-001', name: 'Lakshmi', ear_tag: 'T1', breed: 'HF' });
+  const c = await call('POST', '/api/v1/dairy/cows', { cow_id: 'C-001', name: 'Lakshmi', ear_tag: 'T1', breed: 'HF', shed: 'HR' });
   assert.equal(c.status, 201, JSON.stringify(c.json));
   cow = c.json.data;
   assert.ok(cow.id);
@@ -155,7 +155,7 @@ test('employees: create, attendance, salary, advance (the routes the HR forms no
 });
 
 test('inventory: signed stock transaction', async () => {
-  const it = await call('POST', '/api/v1/inventory/items', { item_name: 'Cattle feed', category: 'feed', industry: 'dairy', unit: 'kg' });
+  const it = await call('POST', '/api/v1/inventory/items', { item_name: 'Hand tools', category: 'tools', industry: 'dairy', unit: 'kg' });
   assert.equal(it.status, 201, JSON.stringify(it.json));
   const id = it.json.data.id;
   assert.equal((await call('POST', `/api/v1/inventory/items/${id}/transaction`, { transaction_type: 'purchase', transaction_date: '2026-03-01', quantity: 100, unit_cost: 20 })).status, 201);

@@ -57,7 +57,7 @@ export function PendingApprovalsWidget({ companyId }: PendingApprovalsWidgetProp
           {data.slice(0, 5).map((payment: any) => (
             <Link
               key={payment.id}
-              href={`/payments/${payment.id}`}
+              href="/approvals"
               className="flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
             >
               <div className="min-w-0">

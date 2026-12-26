@@ -258,16 +258,14 @@ export function AddCowModal({ onClose }: AddCowModalProps) {
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Shed
+                  Shed *
                 </label>
-                <input
-                  type="text"
-                  name="shed"
-                  value={formData.shed}
-                  onChange={handleChange}
-                  placeholder="e.g. A"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                />
+                <select name="shed" value={formData.shed} onChange={handleChange} required
+                  className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent">
+                  <option value="">Select shed…</option>
+                  <option value="HR">Shed A – HR</option>
+                  <option value="LR">Shed B – LR</option>
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">

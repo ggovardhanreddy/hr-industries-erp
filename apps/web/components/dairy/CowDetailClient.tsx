@@ -1,4 +1,5 @@
 'use client';
+import { shedLabel } from '@/lib/sheds';
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -414,7 +415,7 @@ export function CowDetailClient({
                 {cow.cow_id}
                 {cow.ear_tag && ` · Tag: ${cow.ear_tag}`}
                 {cow.breed && ` · ${cow.breed}`}
-                {cow.shed && ` · Shed ${cow.shed}`}
+                {` · ${shedLabel(cow.shed)}`}
               </p>
             </div>
           </div>
@@ -601,7 +602,7 @@ export function CowDetailClient({
                   Location & Purchase
                 </h3>
                 <dl className="space-y-3">
-                  <DetailRow label="Shed"           value={cow.shed} />
+                  <DetailRow label="Shed"           value={shedLabel(cow.shed)} />
                   <DetailRow label="Section"        value={cow.section} />
                   <DetailRow label="Birth Date"     value={cow.birth_date ? formatDate(cow.birth_date) : undefined} />
                   <DetailRow label="Age"            value={calcAge(cow.birth_date)} />

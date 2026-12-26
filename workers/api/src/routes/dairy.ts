@@ -18,7 +18,7 @@ const CowSchema = z.object({
   purchase_date: z.string().optional(),
   purchase_price: z.number().nonnegative().optional(),
   seller_id: z.string().optional(),
-  shed: z.string().optional(),
+  shed: z.enum(['HR', 'LR']).optional(),
   section: z.string().optional(),
   lactation_no: z.number().int().nonnegative().optional(),
   status: z.enum(['active', 'dry', 'pregnant', 'sold', 'dead']).optional(),
@@ -108,6 +108,7 @@ dairy.post('/cows', async (c) => {
     const db = c.env.DB;
     const body = await c.req.json();
     const parsed = CowSchema.safeParse(body);
+    if (parsed.success && !parsed.data.shed) return c.json({ success: false, error: { fieldErrors: { shed: ['Shed is required: choose Shed A – HR or Shed B – LR'] } } }, 400);
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;
@@ -136,6 +137,70 @@ dairy.post('/cows', async (c) => {
     console.error('POST /cows error:', err);
     return c.json({ success: false, error: 'Failed to create cow' }, 500);
   }
+});
+
+/** GET /cows/shed-summary — counts per shed (active, non-archived). Anything not HR/LR is "unassigned". */
+dairy.get('/cows-shed-summary', async (c) => {
+  const user = c.get('user');
+  const rows = await c.env.DB.prepare(
+    `SELECT CASE WHEN shed IN ('HR','LR') THEN shed ELSE 'UNASSIGNED' END AS shed, COUNT(*) AS n
+       FROM cows WHERE company_id = ? AND deleted_at IS NULL GROUP BY 1`,
+  ).bind(user.company_id).all<{ shed: string; n: number }>();
+  const out: Record<string, number> = { HR: 0, LR: 0, UNASSIGNED: 0 };
+  for (const r of rows.results) out[r.shed] = r.n;
+  return c.json({ success: true, data: { ...out, total: out.HR + out.LR + out.UNASSIGNED } });
+});
+
+/** GET /milk-by-shed?from=&to= — litres per shed (HR / LR / unassigned), from the cows' CURRENT shed. */
+dairy.get('/milk-by-shed', async (c) => {
+  const user = c.get('user');
+  const { from = '0000-01-01', to = '9999-12-31' } = c.req.query();
+  const rows = await c.env.DB.prepare(
+    `SELECT CASE WHEN w.shed IN ('HR','LR') THEN w.shed ELSE 'UNASSIGNED' END AS shed,
+            SUM(m.morning_qty) AS morning, SUM(m.evening_qty) AS evening, SUM(m.rejected_qty) AS rejected,
+            SUM(m.morning_qty + m.evening_qty - m.rejected_qty) AS net, COUNT(DISTINCT m.cow_id) AS cows
+       FROM milk_records m JOIN cows w ON w.id = m.cow_id
+      WHERE m.company_id = ? AND m.collection_date BETWEEN ? AND ? GROUP BY 1`,
+  ).bind(user.company_id, from, to).all<Record<string, number | string>>();
+  const out: Record<string, any> = {};
+  for (const k of ['HR', 'LR', 'UNASSIGNED']) out[k] = { morning: 0, evening: 0, rejected: 0, net: 0, cows: 0 };
+  for (const r of rows.results) out[r.shed as string] = r;
+  const total = Object.values(out).reduce((a: number, r: any) => a + Number(r.net || 0), 0);
+  return c.json({ success: true, data: { unit: 'litres', from, to, sheds: out, total_net: total } });
+});
+
+const TransferSchema = z.object({
+  new_shed: z.enum(['HR', 'LR']),
+  transfer_date: z.string().min(8).optional(),
+  reason: z.string().max(500).optional(),
+});
+
+/** POST /cows/:id/transfer-shed — assign/verify or move a cow; keeps a history row. */
+dairy.post('/cows/:id/transfer-shed', async (c) => {
+  const user = c.get('user');
+  const admin = c.get('admin');
+  const id = c.req.param('id');
+  const parsed = TransferSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
+  const cow = await c.env.DB.prepare(`SELECT id, shed FROM cows WHERE id = ? AND company_id = ? AND deleted_at IS NULL`)
+    .bind(id, user.company_id).first<{ id: string; shed: string | null }>();
+  if (!cow) return c.json({ success: false, error: 'Cow not found' }, 404);
+  const prev = cow.shed === 'HR' || cow.shed === 'LR' ? cow.shed : null;
+  if (prev === parsed.data.new_shed) return c.json({ success: false, error: 'Cow is already in that shed' }, 409);
+  const ts = now();
+  await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE cows SET shed = ?, updated_at = ? WHERE id = ?`).bind(parsed.data.new_shed, ts, id),
+    c.env.DB.prepare(`INSERT INTO cow_shed_transfers (id, company_id, cow_id, previous_shed, new_shed, transfer_date, reason, admin_name, created_at) VALUES (?,?,?,?,?,?,?,?,?)`)
+      .bind(generateId(), user.company_id, id, prev, parsed.data.new_shed, parsed.data.transfer_date ?? today(), parsed.data.reason ?? null, admin?.display_name ?? admin?.username ?? null, ts),
+  ]);
+  return c.json({ success: true, message: 'Shed updated' });
+});
+
+dairy.get('/cows/:id/shed-history', async (c) => {
+  const user = c.get('user');
+  const rows = await c.env.DB.prepare(`SELECT * FROM cow_shed_transfers WHERE company_id = ? AND cow_id = ? ORDER BY transfer_date DESC, created_at DESC`)
+    .bind(user.company_id, c.req.param('id')).all();
+  return c.json({ success: true, data: rows.results });
 });
 
 // GET /cows/:id/qr — return QR code deep-link URL for a cow
