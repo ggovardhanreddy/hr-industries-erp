@@ -30,6 +30,8 @@ const labelCls = 'block text-xs font-medium text-gray-600 dark:text-gray-400 mb-
 
 export function CreatePaymentModal({ isOpen, onClose }: CreatePaymentModalProps) {
   const queryClient = useQueryClient();
+  // One key per payment attempt: retries/double taps return the same payment instead of a duplicate.
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const [form, setForm] = useState({
     payment_type: 'outgoing' as 'outgoing' | 'incoming',
@@ -53,9 +55,10 @@ export function CreatePaymentModal({ isOpen, onClose }: CreatePaymentModalProps)
     : (bankData as any)?.data || [];
 
   const createPaymentMutation = useMutation({
-    mutationFn: (body: any) => api.post<any>('/api/v1/finance/payments', body),
+    mutationFn: (body: any) => api.post<any>('/api/v1/finance/payments', { idempotency_key: idempotencyKey, ...body }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      setIdempotencyKey(crypto.randomUUID());
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
       onClose();
       setForm({

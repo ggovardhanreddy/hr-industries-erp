@@ -18,4 +18,4 @@ nothing is restricted in practice until login is turned back on and a roles migr
 Photos live in the private R2 bucket (`STORAGE`). They are served only by `GET /api/v1/media/file/:id`
 (company scoped, `Cache-Control: private`). The bucket is never public.
 
-Tests: `node --experimental-strip-types --test workers/api/test/permissions.test.mjs`
+Tests: `cd workers/api && npm test`

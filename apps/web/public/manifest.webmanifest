@@ -1,0 +1,13 @@
+{
+  "name": "HR INDUSTRIES ERP",
+  "short_name": "HR Industries",
+  "description": "HR Farms, Poultry and Paper Industry management",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#176B4A",
+  "icons": [
+    { "src": "/logo.jpg", "sizes": "any", "type": "image/jpeg", "purpose": "any" }
+  ]
+}

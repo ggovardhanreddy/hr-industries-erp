@@ -92,10 +92,12 @@ medicines.get('/items', async (c) => {
   try {
     const user = c.get('user');
     const db = c.env.DB;
-    const { category, low_stock } = c.req.query();
+    const { category, low_stock, include_inactive } = c.req.query();
 
     let query = `SELECT * FROM medicine_items WHERE company_id = ?`;
     const binds: unknown[] = [user.company_id];
+    // Archived medicines are hidden unless explicitly requested.
+    if (include_inactive !== 'true') query += ` AND is_active = 1`;
 
     if (category) {
       query += ` AND category = ?`;
@@ -677,12 +679,12 @@ medicines.get('/summary', async (c) => {
 
     const [r1, r2, r3, r4] = await c.env.DB.batch<Record<string, unknown>>([
       c.env.DB
-        .prepare(`SELECT COUNT(*) AS count FROM medicine_items WHERE company_id = ?`)
+        .prepare(`SELECT COUNT(*) AS count FROM medicine_items WHERE company_id = ? AND is_active = 1`)
         .bind(user.company_id),
       c.env.DB
         .prepare(
           `SELECT COUNT(*) AS count FROM medicine_items
-           WHERE company_id = ? AND current_stock <= reorder_level`,
+           WHERE company_id = ? AND is_active = 1 AND current_stock <= reorder_level`,
         )
         .bind(user.company_id),
       c.env.DB

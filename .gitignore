@@ -50,3 +50,6 @@ coverage/
 
 # Turbo
 .turbo/
+
+# API integration-test build output
+workers/api/.test-build/

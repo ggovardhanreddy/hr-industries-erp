@@ -253,15 +253,22 @@ poultry.post('/batches/:id/eggs', async (c) => {
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;
+    const batchRow = await db.prepare(`SELECT id FROM poultry_batches WHERE id = ? AND company_id = ?`).bind(batchId, user.company_id).first();
+    if (!batchRow) return c.json({ success: false, error: 'Batch not found' }, 404);
     const id = generateId();
     const ts = now();
 
+    // One record per batch per day: a retry updates it rather than failing or duplicating.
     await db
       .prepare(
         `INSERT INTO egg_collections (id, company_id, batch_id, collection_date,
            morning_count, evening_count, damaged_eggs, rejected_eggs,
            dispatched_eggs, customer_id, recorded_by, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(company_id, batch_id, collection_date) DO UPDATE SET
+           morning_count = excluded.morning_count, evening_count = excluded.evening_count,
+           damaged_eggs = excluded.damaged_eggs, rejected_eggs = excluded.rejected_eggs,
+           dispatched_eggs = excluded.dispatched_eggs, customer_id = excluded.customer_id`,
       )
       .bind(
         id, user.company_id, batchId, d.collection_date,
@@ -274,9 +281,9 @@ poultry.post('/batches/:id/eggs', async (c) => {
       .prepare(
         `SELECT *, morning_count + evening_count AS total_eggs,
            morning_count + evening_count - damaged_eggs - rejected_eggs AS saleable_eggs
-         FROM egg_collections WHERE id = ?`,
+         FROM egg_collections WHERE company_id = ? AND batch_id = ? AND collection_date = ?`,
       )
-      .bind(id)
+      .bind(user.company_id, batchId, d.collection_date)
       .first();
     return c.json({ success: true, data: row }, 201);
   } catch (err) {

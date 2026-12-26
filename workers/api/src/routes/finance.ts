@@ -372,6 +372,13 @@ finance.post('/payments', async (c) => {
     if (!parsed.success) return c.json({ success: false, error: parsed.error.flatten() }, 400);
 
     const d = parsed.data;
+    // Idempotent: the same key from web and mobile (or a double tap / retry) returns the original payment.
+    if (d.idempotency_key) {
+      const prior = await db
+        .prepare(`SELECT * FROM payments WHERE company_id = ? AND idempotency_key = ?`)
+        .bind(user.company_id, d.idempotency_key).first();
+      if (prior) return c.json({ success: true, data: prior, duplicate: true }, 200);
+    }
     const id = generateId();
     const ts = now();
 

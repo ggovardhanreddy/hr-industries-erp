@@ -257,7 +257,7 @@ health.get('/dashboard', async (c) => {
       // medicines_due_now (±30 min)
       db.prepare(
         `SELECT dl.*, ms.entity_type, ms.entity_id, mi.name AS medicine_name,
-                mi.unit, dl.dose_amount, dl.dose_unit
+                mi.unit, ms.dose_amount, ms.dose_unit
          FROM medicine_dose_log dl
          JOIN medicine_schedules ms ON ms.id = dl.schedule_id
          JOIN medicine_items mi ON mi.id = dl.medicine_id

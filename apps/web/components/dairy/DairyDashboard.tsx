@@ -146,7 +146,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             Add Calf
           </button>
           <Link
-            href="/dairy/milk/new"
+            href="/dairy/milk"
             className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
           >
             <Milk className="w-4 h-4" />
@@ -192,12 +192,12 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
         {[
           { href: '/dairy/cows', label: 'Cow Register', icon: '🐄', desc: 'All cows' },
           { href: '/dairy/milk', label: 'Milk Collection', icon: '🥛', desc: 'Daily records' },
-          { href: '/dairy/health', label: 'Health Records', icon: '💉', desc: 'Veterinary' },
-          { href: '/dairy/feed', label: 'Feed & Grass', icon: '🌾', desc: 'Inventory' },
-          { href: '/dairy/activities', label: 'Daily Operations', icon: '📋', desc: 'Shed activities' },
-          { href: '/dairy/breeding', label: 'Breeding', icon: '🐃', desc: 'Calving records' },
-          { href: '/dairy/expenses', label: 'Dairy Expenses', icon: '💰', desc: 'Costs' },
-          { href: '/dairy/income', label: 'Dairy Income', icon: '📈', desc: 'Revenue' },
+          { href: '/health', label: 'Health Records', icon: '💉', desc: 'Veterinary' },
+          { href: '/feed', label: 'Feed & Grass', icon: '🌾', desc: 'Inventory' },
+          { href: '/activities', label: 'Daily Operations', icon: '📋', desc: 'Shed activities' },
+          { href: '/breeding', label: 'Breeding', icon: '🐃', desc: 'Calving records' },
+          { href: '/finance', label: 'Dairy Expenses', icon: '💰', desc: 'Costs' },
+          { href: '/finance', label: 'Dairy Income', icon: '📈', desc: 'Revenue' },
         ].map(item => (
           <Link
             key={item.href}
@@ -366,7 +366,7 @@ export function DairyDashboard({ companyId }: DairyDashboardProps) {
             <div className="p-8 text-center">
               <Milk className="w-8 h-8 text-gray-200 dark:text-gray-700 mx-auto mb-2" />
               <p className="text-sm text-gray-400 mb-2">No milk recorded today</p>
-              <Link href="/dairy/milk/new" className="text-xs text-blue-600 hover:underline">
+              <Link href="/dairy/milk" className="text-xs text-blue-600 hover:underline">
                 Record milk collection
               </Link>
             </div>

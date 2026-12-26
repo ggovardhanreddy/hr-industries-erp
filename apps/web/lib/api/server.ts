@@ -46,6 +46,11 @@ export async function getToken(): Promise<string | undefined> {
   }
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
 export async function serverApi<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await getToken();
   const res = await fetch(`${API_URL}${path}`, {
@@ -57,9 +62,9 @@ export async function serverApi<T>(path: string, options: RequestInit = {}): Pro
     },
     cache: 'no-store',
   });
-  if (res.status === 401) throw new Error('UNAUTHORIZED');
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'API error');
+  if (res.status === 401) throw new ApiError('UNAUTHORIZED', 401);
+  const data = await res.json().catch(() => ({} as any));
+  if (!res.ok) throw new ApiError(data.error || 'API error', res.status);
   return data;
 }
 
