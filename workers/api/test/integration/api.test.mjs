@@ -206,3 +206,14 @@ test('milk and egg records upsert per day (retry/web+mobile never duplicates or 
   assert.equal(e2.json.data.morning_count, 45);
   assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) n FROM egg_collections WHERE batch_id=?`).get(bid).n, 1);
 });
+
+test('detail routes the web pages call exist; a missing record answers 404 "not found" (the web only shows 404 for that)', async () => {
+  const b = await call('GET', '/api/v1/finance/bills/b1');
+  assert.equal(b.status, 200, JSON.stringify(b.json));
+  assert.ok(b.json.data.suppliers.name, 'supplier joined for the bill page');
+  for (const p of ['/api/v1/finance/bills/nope', '/api/v1/dairy/cows/nope', '/api/v1/dairy/calves/nope', '/api/v1/poultry/batches/nope', '/api/v1/paper/machines/nope']) {
+    const r = await call('GET', p);
+    assert.equal(r.status, 404, p);
+    assert.match(String(r.json?.error), /not found/i, p);
+  }
+});

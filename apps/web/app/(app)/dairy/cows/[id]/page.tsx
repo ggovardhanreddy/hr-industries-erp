@@ -2,8 +2,9 @@ export const runtime = 'edge';
 
 import { redirect, notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getServerUser, serverApi, ApiError } from '@/lib/api/server';
+import { getServerUser, serverApi, ApiError, isMissing } from '@/lib/api/server';
 import { CowDetailClient } from '@/components/dairy/CowDetailClient';
+import { CowDetailLoader } from '@/components/dairy/CowDetailLoader';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -38,17 +39,10 @@ export default async function CowDetailPage({ params }: PageProps) {
   if (cowResult.status === 'rejected') {
     const reason = cowResult.reason;
     // Only a genuine "cow does not exist" answer from the API is a 404.
-    if (reason instanceof ApiError && reason.status === 404) notFound();
-    // Anything else (API outage, timeout) is not a missing page: say so honestly.
-    return (
-      <div className="p-8 max-w-xl mx-auto text-center">
-        <h1 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Could not load this cow right now</h1>
-        <p className="text-sm text-gray-500 mb-4">The server could not reach the farm database. Your data is not affected. Please refresh in a moment.</p>
-        <a href={`/dairy/cows/${id}`} className="text-sm text-[#176B4A] underline">Try again</a>
-        {' · '}
-        <a href="/dairy/cows" className="text-sm text-[#176B4A] underline">Back to Cow Register</a>
-      </div>
-    );
+    if (isMissing(reason)) notFound();
+    // Anything else: the server could not reach the API. Let the browser load the cow itself.
+    const why = reason instanceof ApiError ? `${reason.status} ${reason.message}` : String((reason as any)?.message ?? reason);
+    return <CowDetailLoader cowId={id} serverReason={why} />;
   }
 
   const cowData = cowResult.value;

@@ -133,3 +133,8 @@ export async function getServerUser() {
     return null;
   }
 }
+
+/** True only when the API answered "<thing> not found". Outages and proxy errors are not "missing". */
+export function isMissing(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404 && /not found/i.test(err.message);
+}

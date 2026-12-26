@@ -2,7 +2,8 @@ export const runtime = 'edge';
 
 import { redirect, notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getServerUser, serverApi } from '@/lib/api/server';
+import { getServerUser, serverApi, isMissing, ApiError } from '@/lib/api/server';
+import { LoadFailure } from '@/components/shared/LoadFailure';
 import { CalfDetailClient } from '@/components/dairy/CalfDetailClient';
 
 interface PageProps {
@@ -34,7 +35,11 @@ export default async function CalfDetailPage({ params }: PageProps) {
     serverApi<any>(`/api/v1/dairy/calves/${id}/health`),
   ]);
 
-  if (calfResult.status === 'rejected') notFound();
+  if (calfResult.status === 'rejected') {
+    if (isMissing(calfResult.reason)) notFound();
+    const r: any = calfResult.reason;
+    return <LoadFailure what="calf" reason={r instanceof ApiError ? `${r.status} ${r.message}` : String(r?.message ?? r)} backHref="/dairy/calves" backLabel="Back to Calves" />;
+  }
 
   const calfData = calfResult.value;
   const calf = (calfData as any)?.data ?? calfData;
